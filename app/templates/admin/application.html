@@ -114,6 +114,12 @@
       <a href="/providers/{{ application.provider_id }}">{{ application.provider_name }}</a>
     </p>
   {% else %}
+    {% if application.status == 'approved' %}
+      <p class="notice notice-warn">
+        Заявка помечена «Одобрена», но карточки в каталоге нет: это место
+        людям не видно. Создайте карточку кнопкой ниже.
+      </p>
+    {% endif %}
     <p>
       <a class="btn btn-primary" href="/admin/providers/new?from_application={{ application.id }}">
         Создать карточку из заявки</a>
@@ -128,10 +134,16 @@
     <div class="field">
       <label for="status">Статус</label>
       <select id="status" name="status">
-        {% for code, label in APPLICATION_STATUSES.items() %}
+        {% for code, label in APPLICATION_STATUSES_MANUAL.items() %}
           <option value="{{ code }}" {% if application.status == code %}selected{% endif %}>{{ label }}</option>
         {% endfor %}
+        {% if application.status == 'approved' %}
+          <option value="approved" selected>Одобрена</option>
+        {% endif %}
       </select>
+      <p class="hint">
+        «Одобрена» появляется сама, когда по заявке создана карточка.
+      </p>
     </div>
 
     <div class="field field-wide">

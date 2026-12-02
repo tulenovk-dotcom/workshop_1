@@ -368,6 +368,15 @@ APPLICATION_STATUSES = {
     "rejected": "Отклонена",
 }
 
+# Статусы, которые администратор ставит руками. «Одобрена» сюда не входит:
+# её ставит создание карточки. Иначе статус обманывает - заявка выглядит
+# разобранной, а места в каталоге нет.
+APPLICATION_STATUSES_MANUAL = {
+    code: label
+    for code, label in APPLICATION_STATUSES.items()
+    if code != "approved"
+}
+
 # Статусы, которые ждут действия администратора.
 APPLICATION_STATUS_NEW = "new"
 

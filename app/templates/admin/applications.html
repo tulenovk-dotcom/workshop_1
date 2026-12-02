@@ -57,6 +57,8 @@
               <span class="chip status-{{ a.status }}">{{ APPLICATION_STATUSES.get(a.status, a.status) }}</span>
               {% if a.provider_id %}
                 <div class="muted"><a href="/providers/{{ a.provider_id }}">карточка создана</a></div>
+              {% elif a.status == 'approved' %}
+                <div><span class="chip chip-flag">карточки нет</span></div>
               {% endif %}
             </td>
             <td>

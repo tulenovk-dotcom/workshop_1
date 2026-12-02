@@ -57,6 +57,7 @@ from .reference import (
     AGE_RANGES,
     APPLICANT_KINDS,
     APPLICATION_STATUSES,
+    APPLICATION_STATUSES_MANUAL,
     CITIES,
     CITY_BY_SLUG,
     CITY_NAMES,
@@ -643,6 +644,7 @@ templates.env.globals.update(
     APP_COMMIT=current_commit(),
     APPLICANT_KINDS=APPLICANT_KINDS,
     APPLICATION_STATUSES=APPLICATION_STATUSES,
+    APPLICATION_STATUSES_MANUAL=APPLICATION_STATUSES_MANUAL,
     ORGANIZATION_TYPES=ORGANIZATION_TYPES,
     REQUEST_STATUSES=REQUEST_STATUSES,
     REQUEST_KINDS=REQUEST_KINDS,
@@ -3081,8 +3083,14 @@ async def admin_application_update(request: Request, application_id: int):
     if status not in APPLICATION_STATUSES:
         status = "new"
     with db_session() as conn:
-        if crud.get_application(conn, application_id) is None:
+        application = crud.get_application(conn, application_id)
+        if application is None:
             raise HTTPException(status_code=404, detail="Заявка не найдена")
+        # «Одобрена» ставит только создание карточки: статус без карточки
+        # выглядит разобранной заявкой, а места в каталоге нет. Заявкам,
+        # одобренным до этого правила, статус оставляем как есть.
+        if status == "approved" and not application["provider_id"]:
+            status = application["status"]
         crud.update_application(
             conn, application_id, status, form["admin_note"].strip()[:2000]
         )

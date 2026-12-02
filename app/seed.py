@@ -332,6 +332,64 @@ TEST_REVIEWS = [
 ]
 
 
+# Заявки для проверки журнала заявок и модерации. Вторая - тот самый случай,
+# ради которого в админке есть пометка «карточки нет»: статус «Одобрена»
+# стоит, а места в каталоге нет.
+TEST_APPLICATIONS = [
+    {
+        "name": "Центр «Қадам» (тестовая запись)",
+        "applicant_kind": "organization",
+        "provider_type": "center",
+        "city": "Алматы",
+        "address": "ул. Выдуманная, 1",
+        "contact_person": "Айгүл",
+        "phone": "+7 700 000 00 01",
+        "comment": "Заявка для проверки админки. Ждёт решения.",
+        "method_codes": '["speech", "defect"]',
+        "status": "new",
+    },
+    {
+        "name": "Центр «Бастау» (тестовая запись)",
+        "applicant_kind": "organization",
+        "provider_type": "center",
+        "city": "Шымкент",
+        "address": "ул. Выдуманная, 2",
+        "contact_person": "Нұрлан",
+        "phone": "+7 700 000 00 02",
+        "comment": "Заявка для проверки пометки «одобрена, а карточки нет».",
+        "method_codes": '["aba", "sensory"]',
+        "status": "approved",
+    },
+]
+
+APPLICATION_DEFAULTS = {
+    "applicant_kind": "organization",
+    "name": "",
+    "provider_type": "",
+    "specialty": "",
+    "city": "",
+    "address": "",
+    "method_codes": "[]",
+    "age_from": None,
+    "age_to": None,
+    "price_from": None,
+    "price_to": None,
+    "pricing": "",
+    "link": "",
+    "contact_person": "",
+    "phone": "",
+    "whatsapp": "",
+    "email": "",
+    "comment": "",
+    "logo_path": "",
+    "wants_promo": 0,
+    "promo_term": "",
+    # Тестовые заявки никто не отправлял, адреса у них нет.
+    "author_ip_hash": None,
+    "by_admin": 0,
+}
+
+
 def seed_if_empty(with_demo: bool = False) -> None:
     """Наполнение пустой базы.
 
@@ -424,6 +482,13 @@ def seed_if_empty(with_demo: bool = False) -> None:
 
         if not fresh:
             return
+
+        for item in TEST_APPLICATIONS:
+            data = {**APPLICATION_DEFAULTS, **item}
+            status = data.pop("status")
+            application_id = crud.create_application(conn, data)
+            if status != "new":
+                crud.update_application(conn, application_id, status, "")
 
         for provider_id, author, rating, text, status in TEST_REVIEWS:
             review_id = crud.create_review(
