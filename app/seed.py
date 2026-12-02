@@ -357,7 +357,7 @@ TEST_APPLICATIONS = [
         "contact_person": "Нұрлан",
         "phone": "+7 700 000 00 02",
         "comment": "Заявка для проверки пометки «одобрена, а карточки нет».",
-        "method_codes": '["aba", "sensory"]',
+        "method_codes": '["aba", "si"]',
         "status": "approved",
     },
 ]
