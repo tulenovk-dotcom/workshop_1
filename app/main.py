@@ -2351,7 +2351,7 @@ CLICK_PERIODS = (
 # По каким колонкам таблицы переходов можно сортировать. По умолчанию -
 # по возрастанию «Всего за период»: сверху те, к кому почти не переходят.
 CLICK_SORT_KEYS = (
-    "name", "promo_until", "views", "phone", "whatsapp", "website",
+    "name", "views", "phone", "whatsapp", "website",
     "instagram", "total", "share", "all_time",
 )
 

@@ -2162,12 +2162,32 @@ tr[hidden] { display: none; }
 
 .stat-scope .stat-periods { margin: 0; }
 
-/* Срок продвижения в таблице переходов. Читается словами, а не цветом:
-   «оплачено до 14.12», ниже - сколько осталось. */
-.click-promo {
-  font-size: 0.89rem;
-  line-height: 1.35;
-  white-space: nowrap;
+/* Монета у названия в таблице переходов: это место платит за продвижение.
+   Отдельной колонки под срок нет - строка и так длинная, а дата нужна не
+   каждый раз. Дата и остаток висят подсказкой на самой монете. Тусклая
+   монета - срок кончился. */
+.coin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 21px;
+  height: 21px;
+  margin-left: 4px;
+  border: 1px solid var(--warm-line);
+  border-radius: 50%;
+  background: var(--amber-bg);
+  color: var(--amber);
+  font-size: 0.74rem;
+  font-weight: var(--w-bold);
+  line-height: 1;
+  vertical-align: middle;
+  cursor: default;
+}
+
+.coin-ended {
+  border-color: var(--line);
+  background: #eceeed;
+  color: var(--muted);
 }
 
 /* График. Рисуется обычным SVG: JavaScript в проекте нет, и ради столбиков

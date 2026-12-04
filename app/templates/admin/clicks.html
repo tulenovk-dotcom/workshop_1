@@ -88,7 +88,6 @@
       <thead data-admin-search-keep>
         <tr>
           {{ sort_th('name', 'Место занятий', False) }}
-          {{ sort_th('promo_until', 'Продвижение', False) }}
           {{ sort_th('views', 'Карточку открыли') }}
           {{ sort_th('phone', 'Телефон') }}
           {{ sort_th('whatsapp', 'WhatsApp') }}
@@ -104,18 +103,13 @@
           <tr data-search="{{ [row.name, row.city]|select|join(' ') }}">
             <td>
               <a href="/providers/{{ row.id }}">{{ row.name }}</a>
+              {%- if row.promo_state %}
+                {%- set promo_hint = ('продвижение оплачено до ' ~ row.promo_until|local_date ~ ', ' ~ row.promo_left_text) if row.promo_state == 'now' else ('продвижение кончилось' ~ (' ' ~ row.promo_until|local_date if row.promo_until else '')) -%}
+                <span class="coin{% if row.promo_state == 'ended' %} coin-ended{% endif %}"
+                      role="img" title="{{ promo_hint }}" aria-label="{{ promo_hint }}">₸</span>
+              {%- endif %}
               {% if row.is_test %}<span class="chip chip-test">тест</span>{% endif %}
               <div class="muted">{{ row.city }}</div>
-            </td>
-            <td class="click-promo">
-              {% if row.promo_state == 'now' %}
-                оплачено до {{ row.promo_until|local_date }}
-                <div class="muted">{{ row.promo_left_text }}</div>
-              {% elif row.promo_state == 'ended' %}
-                <span class="muted">{% if row.promo_until %}было до {{ row.promo_until|local_date }}{% else %}платили, срока нет{% endif %}</span>
-              {% else %}
-                —
-              {% endif %}
             </td>
             <td class="stat-col-num">
               {% if row.views is none %}—{% else %}{{ row.views }}{% endif %}
@@ -165,13 +159,15 @@
       их видно за любой срок.</p>
   {% endif %}
 
-  <p class="hint">Колонка «Продвижение» - срок платного места из карточки,
-    тот же, что на странице <a href="/admin/payments#terms">Оплаты</a>.
-    «Продвижение идёт» оставляет в таблице тех, у кого срок не кончился,
-    «Срок кончился» - тех, кто платил раньше. Отбор идёт по карточке, а не
-    по переходу: сам переход не помнит, нажали его в блоке продвижения или
-    в обычном списке, поэтому числа в строке - все переходы к этому месту
-    за срок, а не только из блока. Сколько раз карточка показалась в блоке,
+  <p class="hint">Монета <span class="coin" aria-hidden="true">₸</span> у названия
+    значит, что продвижение оплачено и срок идёт; тусклая
+    <span class="coin coin-ended" aria-hidden="true">₸</span> - что срок кончился.
+    Наведите на монету, чтобы увидеть дату; все сроки и суммы - на странице
+    <a href="/admin/payments#terms">Оплаты</a>.</p>
+
+  <p class="hint">В строке стоят все переходы к этому месту за срок, а не
+    только из блока продвижения: сам переход не помнит, где его нажали -
+    в блоке или в обычном списке. Сколько раз карточка показалась в блоке,
     видно на странице Оплаты.</p>
 
   <p class="hint">Колонка «Телефон» - сколько раз нажали «Позвонить» или
