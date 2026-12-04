@@ -1652,19 +1652,38 @@ input:focus, select:focus, textarea:focus {
 /* Плашка «рекомендуем» у платного варианта. Залита тем же тёплым знаком,
    что и отметка «выгоднее всего» у срока, но плотно: на кремовом фоне
    панели бледная заливка потерялась бы. Текст тёмный - на золотом он
-   читается, в отличие от янтарного. Стоит у правого края строки: так она
-   не разрывает название и цену и видна с одного взгляда по краю панели. */
+   читается, в отличие от янтарного.
+
+   Остаток строки заголовка занимает линия, а плашка стоит посреди неё:
+   так она не разрывает название с ценой и дотягивает взгляд до правого
+   края панели. На узком экране линия с плашкой переносится целиком на
+   следующую строку. */
+.plan-text .plan-mark {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 180px;
+  margin-left: 12px;
+  align-self: center;
+}
+
+.plan-text .plan-mark::before,
+.plan-text .plan-mark::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--warm-mark);
+}
+
 .plan-text .plan-badge {
-  margin-left: auto;
   padding: 2px 9px;
   border-radius: 999px;
   background: var(--warm-mark);
   color: var(--text);
   font-size: 0.76rem;
   font-weight: var(--w-semibold);
-  /* По середине строки заголовка, а не по его базовой линии: у таблетки
-     есть поля сверху и снизу, и по базовой линии она съезжала вниз. */
-  align-self: center;
+  white-space: nowrap;
 }
 
 .plan-text .plan-lead { font-size: 1rem; font-weight: var(--w-semibold); color: var(--text); }
