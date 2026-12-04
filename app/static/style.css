@@ -1662,7 +1662,9 @@ input:focus, select:focus, textarea:focus {
   color: var(--text);
   font-size: 0.76rem;
   font-weight: var(--w-semibold);
-  vertical-align: 2px;
+  /* По середине строки заголовка, а не по его базовой линии: у таблетки
+     есть поля сверху и снизу, и по базовой линии она съезжала вниз. */
+  align-self: center;
 }
 
 .plan-text .plan-lead { font-size: 1rem; font-weight: var(--w-semibold); color: var(--text); }
