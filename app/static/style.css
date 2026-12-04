@@ -2150,6 +2150,26 @@ tr[hidden] { display: none; }
 .stat-period:hover { background: #eceeed; color: var(--text); }
 .stat-period-current { background: var(--accent); color: #fff; }
 
+/* Две полосы-переключателя в одну строку: срок и отбор по продвижению на
+   странице «Переходы». На узком экране вторая уходит вниз. */
+.stat-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  margin: 0 0 14px;
+}
+
+.stat-scope .stat-periods { margin: 0; }
+
+/* Срок продвижения в таблице переходов. Читается словами, а не цветом:
+   «оплачено до 14.12», ниже - сколько осталось. */
+.click-promo {
+  font-size: 0.89rem;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
 /* График. Рисуется обычным SVG: JavaScript в проекте нет, и ради столбиков
    заводить его незачем. Подпись дня всплывает по наведению сама - её
    показывает браузер из <title> внутри столбика. */

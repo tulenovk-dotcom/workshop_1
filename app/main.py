@@ -2351,14 +2351,45 @@ CLICK_PERIODS = (
 # По каким колонкам таблицы переходов можно сортировать. По умолчанию -
 # по возрастанию «Всего за период»: сверху те, к кому почти не переходят.
 CLICK_SORT_KEYS = (
-    "name", "views", "phone", "whatsapp", "website",
+    "name", "promo_until", "views", "phone", "whatsapp", "website",
     "instagram", "total", "share", "all_time",
 )
+
+# Отбор по продвижению. Вопрос, ради которого он нужен: как дела с
+# переходами у тех, кто платил за платное место. Отбор идёт по карточке:
+# 'now' - срок показа ещё не кончился, 'ended' - кончился, но срок или
+# оплата были. Сам переход о продвижении ничего не знает, и пометки на нём
+# нет: он не помнит, в блоке его сделали или в обычном списке.
+CLICK_PROMO_FILTERS = (
+    ("all", "Все"),
+    ("now", "Продвижение идёт"),
+    ("ended", "Срок кончился"),
+)
+
+
+def click_promo_state(row, today) -> str:
+    """Что у этой карточки с продвижением: 'now', 'ended' или пусто.
+
+    Платившим считается и тот, у кого срок поставлен руками без записанной
+    оплаты: подаренный месяц - такое же платное место, и выпадать из
+    отбора ему незачем. Так же считает страница «Оплаты».
+    """
+    left = payments.days_left(row["promo_until"], today)
+    if left is not None and left >= 0:
+        return "now"
+    was_promoted = bool((row["promo_until"] or "").strip()) or int(
+        row["promo_payments"] or 0
+    )
+    return "ended" if was_promoted else ""
 
 
 @app.get("/admin/clicks", response_class=HTMLResponse)
 def admin_clicks(
-    request: Request, days: int = 30, sort: str = "total", order: str = "asc"
+    request: Request,
+    days: int = 30,
+    sort: str = "total",
+    order: str = "asc",
+    promo: str = "all",
 ):
     """Переходы по кнопкам связи - по строке на место занятий.
 
@@ -2369,6 +2400,8 @@ def admin_clicks(
         return guard
     if days not in {period for period, _ in CLICK_PERIODS}:
         days = 30
+    if promo not in {code for code, _ in CLICK_PROMO_FILTERS}:
+        promo = "all"
     # 0 в адресе - «всё время»: запросу это передаётся как None.
     period = None if days == 0 else days
     # Короткие сроки считаются прямо по журналу посещений - он точен, но
@@ -2387,11 +2420,19 @@ def admin_clicks(
         else:
             views = {}
         rows = []
+        today = payments.today_local()
         for row in crud.contact_clicks_by_provider(conn, period):
             seen = views.get(int(row["id"]), 0) if views_known else None
             total = int(row["total"])
+            state = click_promo_state(row, today)
+            if promo != "all" and state != promo:
+                continue
             rows.append({
                 **dict(row),
+                "promo_state": state,
+                "promo_left_text": payments.left_text(
+                    payments.days_left(row["promo_until"], today)
+                ),
                 "views": seen,
                 # Доля считается от открытий карточки, но в числителе все
                 # переходы, в том числе сделанные прямо из списка каталога.
@@ -2424,6 +2465,9 @@ def admin_clicks(
             "days": days,
             "period_label": dict(CLICK_PERIODS)[days],
             "periods": CLICK_PERIODS,
+            "promo": promo,
+            "promo_filters": CLICK_PROMO_FILTERS,
+            "promo_label": dict(CLICK_PROMO_FILTERS)[promo],
             "views_known": views_known,
             "views_from": views_from,
             "retention_days": crud.VISIT_LOG_DAYS,
@@ -2435,7 +2479,14 @@ def admin_clicks(
             "views_total": (
                 sum(int(row["views"]) for row in rows) if views_known else None
             ),
-            "all_time_total": crud.contact_clicks_total(conn),
+            # При отборе итог за всё время складывается из отобранных
+            # строк: общее число сайта рядом с частью таблицы читалось бы
+            # как её итог.
+            "all_time_total": (
+                crud.contact_clicks_total(conn)
+                if promo == "all"
+                else sum(int(row["all_time"]) for row in rows)
+            ),
         }
     return render(request, "admin/clicks.html", context)
 

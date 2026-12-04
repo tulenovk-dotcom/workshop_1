@@ -1238,13 +1238,20 @@ def contact_clicks_by_provider(
     В выборку попадают и те, к кому не перешли ни разу: нулевая строка -
     такой же ответ, как и большая. Роботы не считаются.
 
+    Рядом с числами идёт срок продвижения и сколько раз за него платили:
+    по ним страница отбирает тех, кто покупал платное место. Отбор
+    делается по карточке, а не по самому переходу - переход не знает, в
+    блоке его сделали или в обычном списке.
+
     `days = None` - за всё время. Порог тогда пустая строка: любая дата
     больше неё, и условие пропускает все записи. Так запрос остаётся
     одним на оба случая.
     """
     return conn.execute(
         """
-        SELECT p.id, p.name, p.city, p.is_test,
+        SELECT p.id, p.name, p.city, p.is_test, p.promo_until,
+               (SELECT COUNT(*) FROM promo_payments pay
+                  WHERE pay.provider_id = p.id) AS promo_payments,
                SUM(CASE WHEN c.kind = 'phone' THEN 1 ELSE 0 END) AS phone,
                SUM(CASE WHEN c.kind = 'whatsapp' THEN 1 ELSE 0 END) AS whatsapp,
                SUM(CASE WHEN c.kind = 'website' THEN 1 ELSE 0 END) AS website,

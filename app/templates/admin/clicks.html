@@ -5,7 +5,7 @@
 {% macro sort_th(key, label, num=True) -%}
   {%- set next_order = 'desc' if (sort == key and order == 'asc') else 'asc' -%}
   <th{% if num %} class="stat-col-num"{% endif %}>
-    <a class="sort-link" href="/admin/clicks?days={{ days }}&sort={{ key }}&order={{ next_order }}">{{ label }}{% if sort == key %} {{ '▲' if order == 'asc' else '▼' }}{% endif %}</a>
+    <a class="sort-link" href="/admin/clicks?days={{ days }}&promo={{ promo }}&sort={{ key }}&order={{ next_order }}">{{ label }}{% if sort == key %} {{ '▲' if order == 'asc' else '▼' }}{% endif %}</a>
   </th>
 {%- endmacro %}
 
@@ -19,20 +19,35 @@
 
 {#- data-admin-search-keep: скрипт поиска дописывает в эти ссылки ?q=,
     иначе переключение периода или сортировки сбрасывало бы поиск. -#}
-<nav class="stat-periods" data-admin-search-keep>
-  {% for period, label in periods %}
-    {% if period == days %}
-      <span class="stat-period stat-period-current">{{ label }}</span>
-    {% else %}
-      <a class="stat-period" href="/admin/clicks?days={{ period }}&sort={{ sort }}&order={{ order }}">{{ label }}</a>
-    {% endif %}
-  {% endfor %}
-</nav>
+<div class="stat-scope" data-admin-search-keep>
+  <nav class="stat-periods" aria-label="Срок">
+    {% for period, label in periods %}
+      {% if period == days %}
+        <span class="stat-period stat-period-current">{{ label }}</span>
+      {% else %}
+        <a class="stat-period" href="/admin/clicks?days={{ period }}&promo={{ promo }}&sort={{ sort }}&order={{ order }}">{{ label }}</a>
+      {% endif %}
+    {% endfor %}
+  </nav>
+
+  {#- Отбор по продвижению: оставить в таблице только тех, кто платил за
+      платное место. Устроен как выбор срока, чтобы на странице не
+      появилось второго способа управления. -#}
+  <nav class="stat-periods" aria-label="Продвижение">
+    {% for code, label in promo_filters %}
+      {% if code == promo %}
+        <span class="stat-period stat-period-current">{{ label }}</span>
+      {% else %}
+        <a class="stat-period" href="/admin/clicks?days={{ days }}&promo={{ code }}&sort={{ sort }}&order={{ order }}">{{ label }}</a>
+      {% endif %}
+    {% endfor %}
+  </nav>
+</div>
 
 <section class="stat-strip">
   <p class="stat-figure">
     <span class="stat-num">{{ clicks_total }}</span>
-    <span class="stat-label">переходов за {{ period_label }}</span>
+    <span class="stat-label">переходов за {{ period_label }}{% if promo != 'all' %}, {{ promo_label|lower }}{% endif %}</span>
   </p>
   <p class="stat-figure">
     <span class="stat-num">{{ phone_total }}</span>
@@ -73,6 +88,7 @@
       <thead data-admin-search-keep>
         <tr>
           {{ sort_th('name', 'Место занятий', False) }}
+          {{ sort_th('promo_until', 'Продвижение', False) }}
           {{ sort_th('views', 'Карточку открыли') }}
           {{ sort_th('phone', 'Телефон') }}
           {{ sort_th('whatsapp', 'WhatsApp') }}
@@ -90,6 +106,16 @@
               <a href="/providers/{{ row.id }}">{{ row.name }}</a>
               {% if row.is_test %}<span class="chip chip-test">тест</span>{% endif %}
               <div class="muted">{{ row.city }}</div>
+            </td>
+            <td class="click-promo">
+              {% if row.promo_state == 'now' %}
+                оплачено до {{ row.promo_until|local_date }}
+                <div class="muted">{{ row.promo_left_text }}</div>
+              {% elif row.promo_state == 'ended' %}
+                <span class="muted">{% if row.promo_until %}было до {{ row.promo_until|local_date }}{% else %}платили, срока нет{% endif %}</span>
+              {% else %}
+                —
+              {% endif %}
             </td>
             <td class="stat-col-num">
               {% if row.views is none %}—{% else %}{{ row.views }}{% endif %}
@@ -139,10 +165,22 @@
       их видно за любой срок.</p>
   {% endif %}
 
+  <p class="hint">Колонка «Продвижение» - срок платного места из карточки,
+    тот же, что на странице <a href="/admin/payments#terms">Оплаты</a>.
+    «Продвижение идёт» оставляет в таблице тех, у кого срок не кончился,
+    «Срок кончился» - тех, кто платил раньше. Отбор идёт по карточке, а не
+    по переходу: сам переход не помнит, нажали его в блоке продвижения или
+    в обычном списке, поэтому числа в строке - все переходы к этому месту
+    за срок, а не только из блока. Сколько раз карточка показалась в блоке,
+    видно на странице Оплаты.</p>
+
   <p class="hint">Колонка «Телефон» - сколько раз нажали «Позвонить» или
     «Показать номер». Сколько из них действительно дозвонились, сайт не
     знает: сам звонок идёт уже с телефона человека. Считается с 29.10.2026.</p>
   <script src="{{ static_url('admin-search.js') }}" defer></script>
+{% elif promo != 'all' %}
+  <p class="empty">Под этот отбор не подходит ни одна карточка.
+    <a href="/admin/clicks?days={{ days }}&promo=all&sort={{ sort }}&order={{ order }}">Показать все</a>.</p>
 {% else %}
   <p class="empty">В каталоге пока нет ни одного места занятий.</p>
 {% endif %}
