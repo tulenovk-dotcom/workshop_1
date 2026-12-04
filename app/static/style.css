@@ -43,6 +43,7 @@
   --green: #1f7a4d;
   --green-bg: #e6f4ec;
   --amber: #8a6108;
+  --amber-dark: #6b4b06;
   --amber-bg: #fdf3dc;
   --red: #9b2c2c;
   --red-bg: #fbe9e9;
@@ -1641,25 +1642,31 @@ input:focus, select:focus, textarea:focus {
 .plan-option-promo:has(input:checked) { background: var(--warm-bg); border-color: var(--warm-mark); }
 .plan-option-promo:has(> input:checked) { box-shadow: 0 0 0 1.5px var(--warm-mark); }
 
-/* Подпись «рекомендуем» сидит на верхней линии платной панели и разрывает
-   её - так же, как подпись «Как разместиться» разрывает рамку всего блока
-   выбора. Половина подписи стоит над линией, на белом поле, половина под
-   ней, на кремовой заливке панели; заливка подписи повторяет этот переход
-   пополам, поэтому линия выглядит прерванной, а не закрашенной. */
+/* Плашка «Рекомендуем» сидит верхом на линии платной панели, у левого
+   угла: глаз идёт по списку сверху вниз и встречает её раньше самого
+   варианта. Заливка плотная, поэтому линия под плашкой не просвечивает.
+   Текст набран тёмным янтарным: обычный янтарный на золоте читается на
+   грани. */
 .plan-option-promo { position: relative; }
 
 .plan-flag {
   position: absolute;
   top: 0;
-  right: 18px;
+  left: 16px;
   transform: translateY(-50%);
-  padding: 0 8px;
-  background: linear-gradient(to bottom, #fff 50%, var(--warm-bg) 50%);
-  color: var(--amber);
-  font-size: 0.8rem;
-  font-weight: var(--w-semibold);
-  line-height: 1.25;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: var(--warm-line);
+  color: var(--amber-dark);
+  font-size: 0.84rem;
+  font-weight: var(--w-bold);
+  line-height: 1.2;
 }
+
+.plan-flag-star { color: var(--warm-mark); font-size: 1rem; }
 
 .plan-text .plan-lead { font-size: 1rem; font-weight: var(--w-semibold); color: var(--text); }
 .plan-text .plan-note { margin-top: 4px; font-size: 0.82rem; }
