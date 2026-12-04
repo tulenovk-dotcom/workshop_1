@@ -1606,7 +1606,15 @@ input:focus, select:focus, textarea:focus {
 .plan-option:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
 
 .plan-text { display: grid; gap: 4px; }
-.plan-text strong { font-size: 1rem; font-weight: var(--w-bold); }
+/* Заголовок варианта - строка: название с ценой слева, плашка у правого
+   края. На узком экране плашка переносится вниз, а не сминает цену. */
+.plan-text strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  font-size: 1rem;
+  font-weight: var(--w-bold);
+}
 .plan-text span { font-size: 0.93rem; color: var(--muted); }
 .plan-terms { font-size: 0.88rem; }
 
@@ -1644,9 +1652,10 @@ input:focus, select:focus, textarea:focus {
 /* Плашка «рекомендуем» у платного варианта. Залита тем же тёплым знаком,
    что и отметка «выгоднее всего» у срока, но плотно: на кремовом фоне
    панели бледная заливка потерялась бы. Текст тёмный - на золотом он
-   читается, в отличие от янтарного. */
+   читается, в отличие от янтарного. Стоит у правого края строки: так она
+   не разрывает название и цену и видна с одного взгляда по краю панели. */
 .plan-text .plan-badge {
-  margin-left: 8px;
+  margin-left: auto;
   padding: 2px 9px;
   border-radius: 999px;
   background: var(--warm-mark);
