@@ -1641,6 +1641,21 @@ input:focus, select:focus, textarea:focus {
 .plan-option-promo:has(input:checked) { background: var(--warm-bg); border-color: var(--warm-mark); }
 .plan-option-promo:has(> input:checked) { box-shadow: 0 0 0 1.5px var(--warm-mark); }
 
+/* Плашка «рекомендуем» у платного варианта. Залита тем же тёплым знаком,
+   что и отметка «выгоднее всего» у срока, но плотно: на кремовом фоне
+   панели бледная заливка потерялась бы. Текст тёмный - на золотом он
+   читается, в отличие от янтарного. */
+.plan-text .plan-badge {
+  margin-left: 8px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--warm-mark);
+  color: var(--text);
+  font-size: 0.76rem;
+  font-weight: var(--w-semibold);
+  vertical-align: 2px;
+}
+
 .plan-text .plan-lead { font-size: 1rem; font-weight: var(--w-semibold); color: var(--text); }
 .plan-text .plan-note { margin-top: 4px; font-size: 0.82rem; }
 
