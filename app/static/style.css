@@ -1651,9 +1651,11 @@ input:focus, select:focus, textarea:focus {
 
 .plan-flag {
   position: absolute;
-  top: 0;
+  /* Верхом плашка упирается в нижний край панели «Бесплатно»: просвета
+     между ними нет, а низ плашки закрывает линию платной панели. 10px -
+     это и есть просвет между панелями, .plan-list gap. */
+  top: -10px;
   left: 16px;
-  transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
   gap: 7px;
