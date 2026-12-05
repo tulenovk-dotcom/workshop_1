@@ -1861,6 +1861,21 @@ input:focus, select:focus, textarea:focus {
 
 .placeholder h2:first-child { margin-top: 0; }
 
+/* --- Советы безопасности ---
+   Страница текстовая, и всё решает читаемость: строка не длиннее
+   примерно 72 знаков, пункты списка с воздухом между ними. Своих цветов
+   и плашек у страницы нет - она опирается на общую плиту .placeholder. */
+
+.safety p,
+.safety li { max-width: 72ch; }
+
+.safety h2 { margin-top: 28px; }
+.safety h2:first-child { margin-top: 0; }
+
+.safety-list { margin: 0 0 14px; padding-left: 22px; }
+.safety-list li { margin-bottom: 8px; line-height: 1.5; }
+.safety-list li::marker { color: var(--accent); }
+
 /* --- Ранние признаки --- */
 
 /* Возраст и наблюдения к нему - строками одной таблицы: линии между

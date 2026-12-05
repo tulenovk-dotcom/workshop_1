@@ -1407,6 +1407,26 @@ def free_help(request: Request):
     return render(request, "free_help.html", {})
 
 
+@app.get("/safety", response_class=HTMLResponse)
+def safety(request: Request):
+    """Советы безопасности: как проверить центр или специалиста.
+
+    Ссылки собираются здесь, а не в шаблоне: они стоят внутри
+    предложения, а в казахском переводе порядок слов другой. Склейка из
+    кусков («напишите на» + ссылка) на втором языке рассыпается, поэтому
+    в строке перевода стоит подстановка, а готовая ссылка приходит
+    сюда целиком. Номер берётся из справочника - тот же, что на странице
+    «О нас» и на кнопке связи.
+    """
+    context = {
+        "elicense": '<a href="https://elicense.kz" target="_blank"'
+                    ' rel="nofollow noopener">elicense.kz</a>',
+        "mail_link": '<a href="mailto:info@erekshe.kz">info@erekshe.kz</a>',
+        "phone_link": f'<a href="tel:{phone_link(ADMIN_PHONE)}">{ADMIN_PHONE}</a>',
+    }
+    return render(request, "safety.html", context)
+
+
 @app.get("/privacy", response_class=HTMLResponse)
 def privacy(request: Request):
     return render(request, "privacy.html", {})
@@ -1551,6 +1571,7 @@ SITEMAP_PAGES = (
     "/methods",
     "/early-signs",
     "/o-nas",
+    "/safety",
     "/dlya-specialistov",
     "/privacy",
 )
