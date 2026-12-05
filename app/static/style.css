@@ -1006,7 +1006,11 @@ input:focus, select:focus, textarea:focus {
 
 .chip-grid .chip-option span {
   width: 100%;
-  padding: 8px 8px;
+  /* Поля по бокам меньше, шрифт на волос мельче: в казахской версии
+     «Кез келген» длиннее русского «Любой» и при прежних полях
+     переносилось на вторую строку, задирая весь первый ряд. */
+  padding: 8px 6px;
+  font-size: 0.9rem;
   justify-content: center;
   text-align: center;
 }
