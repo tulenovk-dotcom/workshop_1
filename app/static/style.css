@@ -991,6 +991,26 @@ input:focus, select:focus, textarea:focus {
 
 .chip-option { position: relative; display: inline-flex; }
 
+/* Кнопки возраста в каталоге - сетка три на два. Раньше они просто
+   переносились по ширине, и шестая, самая длинная, уходила на третий ряд
+   одна: на телефоне это съедало экран и смотрелось криво. Сетка держит
+   одинаковую ширину ячеек при любой длине подписи. На помощнике
+   «Помогите выбрать» кнопки остались прежними: там их меньше и места
+   хватает. */
+.chip-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.chip-grid .chip-option span {
+  width: 100%;
+  padding: 8px 8px;
+  justify-content: center;
+  text-align: center;
+}
+
 .chip-option input {
   position: absolute;
   inset: 0;

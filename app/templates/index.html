@@ -43,16 +43,21 @@
 
     <fieldset class="choice-chips">
       <legend>{{ t('Возраст ребёнка') }}</legend>
-      <label class="chip-option">
-        <input type="radio" name="age" value="" {% if not raw.age %}checked{% endif %}>
-        <span>{{ t('Любой') }}</span>
-      </label>
-      {% for code, label, low, high in age_ranges %}
+      {#- Шесть кнопок стоят сеткой три на два: одинаковой ширины и ровными
+          рядами. Подписи короткие, без слова «лет» - его говорит заголовок
+          над ними, а на телефоне оно разносило кнопки на три ряда. -#}
+      <div class="chip-grid">
         <label class="chip-option">
-          <input type="radio" name="age" value="{{ code }}" {% if raw.age == code %}checked{% endif %}>
-          <span>{{ t(label) }}</span>
+          <input type="radio" name="age" value="" {% if not raw.age %}checked{% endif %}>
+          <span>{{ t('Любой') }}</span>
         </label>
-      {% endfor %}
+        {% for code, label, low, high in age_ranges %}
+          <label class="chip-option">
+            <input type="radio" name="age" value="{{ code }}" {% if raw.age == code %}checked{% endif %}>
+            <span>{{ t(age_chips[code]) }}</span>
+          </label>
+        {% endfor %}
+      </div>
     </fieldset>
 
     <details class="more-filters" {% if more_open %}open{% endif %}>

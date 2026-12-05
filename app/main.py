@@ -55,6 +55,7 @@ from .reference import (
     promo_plan,
     AGE_RANGE_BOUNDS,
     AGE_RANGES,
+    AGE_CHIP_LABELS,
     APPLICANT_KINDS,
     APPLICATION_STATUSES,
     APPLICATION_STATUSES_MANUAL,
@@ -918,6 +919,7 @@ def index(
             # на странице «Методы помощи».
             "filter_methods": offered_methods(crud.list_methods(conn)),
             "age_ranges": AGE_RANGES,
+            "age_chips": AGE_CHIP_LABELS,
             "cities": crud.cities(conn),
             "specialties": crud.specialties_in_use(conn),
             "filters": filters,
