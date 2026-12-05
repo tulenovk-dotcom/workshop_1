@@ -31,8 +31,11 @@
   <form class="filters quick-filters" method="get" action="{{ url('/') }}">
     <h2 class="quick-title">{{ t('Что вам подойдёт?') }}</h2>
 
+    {#- Подпись «Ваш город» видна только читалке экрана: в самом списке
+        написано «Все города», а выбранный город виден в поле. Строка над
+        ним повторяла то же самое и отнимала место на телефоне. -#}
     <div class="field">
-      <label for="city">{{ t('Ваш город') }}</label>
+      <label class="visually-hidden" for="city">{{ t('Ваш город') }}</label>
       <select id="city" name="city">
         <option value="">{{ t('Все города') }}</option>
         {% for c in cities %}
