@@ -367,5 +367,26 @@
     <p class="empty">Платных карточек пока нет - и считать нечего.</p>
   {% endif %}
 </section>
+<section id="ads" class="pay-section">
+  <h2>Реклама Home Tutors: нажатия</h2>
+  <p class="admin-summary">Сколько раз нажали на баннер в каталоге главной и
+    ушли в WhatsApp Home Tutors. Роботы не считаются. Эти числа можно
+    отправлять рекламодателю.</p>
+  <div class="stat-strip">
+    <p class="stat-figure"><span class="stat-num">{{ ad_stats.today }}</span>
+      <span class="stat-label">сегодня</span></p>
+    <p class="stat-figure"><span class="stat-num">{{ ad_stats.week }}</span>
+      <span class="stat-label">за 7 дней</span></p>
+    <p class="stat-figure"><span class="stat-num">{{ ad_stats.month }}</span>
+      <span class="stat-label">за 30 дней</span></p>
+    <p class="stat-figure"><span class="stat-num">{{ ad_stats.total }}</span>
+      <span class="stat-label">всего</span></p>
+  </div>
+  {% if ad_stats.since %}
+    <p class="hint">Первое нажатие - {{ ad_stats.since|local_date }}.</p>
+  {% else %}
+    <p class="hint">Нажатий пока не было.</p>
+  {% endif %}
+</section>
 <script src="{{ static_url('pick-search.js') }}" defer></script>
 {% endblock %}

@@ -194,3 +194,43 @@
   </div>
 </aside>
 {% endmacro %}
+
+{#- Баннер Home Tutors (подбор нянь-тьюторов) - карточкой внутри списка
+    каталога на главной, после второй карточки. Сделан вёрсткой, а не
+    картинкой: текст переводится на казахский, читается с экрана и не
+    размывается на телефоне.
+
+    Цвета - рекламодателя (бежевый, сине-зелёный, жёлтая кнопка) и живут
+    только внутри блока, токены --ht-* в style.css. Синий сайта и зелёный
+    «доказано» не трогаем: реклама не должна притворяться карточкой
+    каталога. Подпись «Реклама» обязательна.
+
+    Ссылка идёт через /ad/hometutors, а не прямо в wa.me: нажатие ложится
+    в ad_clicks и видно на /admin/payments. -#}
+{% macro ad_hometutors(place='list') %}
+<aside class="ht-ad" aria-label="{{ t('Реклама') }}">
+  <div class="ht-ad-top">
+    <p class="ht-ad-mark">{{ t('Реклама') }}</p>
+    <p class="ht-ad-tag">{{ t('Подбор за 3 дня') }}</p>
+  </div>
+  <a class="ht-ad-link"
+     href="{{ url('/ad/hometutors?place=' ~ place) }}"
+     target="_blank"
+     rel="sponsored noopener">
+    <img class="ht-ad-logo" src="{{ static_url('ads/hometutors.jpg') }}"
+         width="112" height="112" alt="{{ t('Логотип Home Tutors') }}">
+    <span class="ht-ad-body">
+      <strong class="ht-ad-title">{{ t('Коррекционная няня для особенного ребёнка') }}</strong>
+      <span class="ht-ad-text">{{ t('Безопасный подбор нянь-тьюторов с педагогическим и медицинским образованием') }}</span>
+      <span class="ht-ad-chips">
+        <span class="ht-ad-chip">{{ t('РАС') }}</span>
+        <span class="ht-ad-chip">{{ t('СДВГ') }}</span>
+        <span class="ht-ad-chip">{{ t('ЗПР') }}</span>
+        <span class="ht-ad-chip">{{ t('ДЦП') }}</span>
+        <span class="ht-ad-chip">{{ t('Синдром Дауна') }}</span>
+      </span>
+    </span>
+    <span class="ht-ad-cta">{{ t('Подобрать няню') }}</span>
+  </a>
+</aside>
+{% endmacro %}

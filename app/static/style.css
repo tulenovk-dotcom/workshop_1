@@ -28,6 +28,14 @@
   --ad-text: #ffffff;
   --ad-muted: #cfcaf2;
   --ad-mark: #ffd166;
+  /* Баннер Home Tutors: цвета рекламодателя, только внутри .ht-ad. */
+  --ht-bg: #f6f0e8;
+  --ht-line: #e6dccd;
+  --ht-ink: #1f4e5f;
+  --ht-muted: #4a4640;
+  --ht-yellow: #e8b44a;
+  --ht-yellow-hover: #dba433;
+  --ht-cta-ink: #2e2410;
   --ad-mark-hover: #ffe08f;
 
   /* Скругления по уровню: крупные блоки мягче, мелкие - строже. */
@@ -1744,8 +1752,106 @@ input:focus, select:focus, textarea:focus {
    на первом открытии весь список успевает мелькнуть во всю длину. Число
    здесь то же, что в data-page-size у списка; меняете там - поправьте и
    тут. Скрипт снимает метку с <html> и дальше прячет карточки сам. */
-.cards-limited .cards[data-page-size] > .provider-card:nth-child(n+11) {
+.cards-limited .cards[data-page-size] > .provider-card:nth-of-type(n+11) {
   display: none;
+}
+
+/* Баннер Home Tutors в списке каталога. Раскладка повторяет карточку
+   (знак | текст | кнопка), чтобы ряд не ломался, но заливка и цвета
+   рекламодателя: место оплачено, и это видно. Скругление и поля - как у
+   .provider-card. */
+.ht-ad {
+  padding: 14px 18px 18px;
+  background: var(--ht-bg);
+  border: 1px solid var(--ht-line);
+  border-radius: 12px;
+}
+.ht-ad-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+.ht-ad-mark {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: var(--w-semibold);
+  color: var(--ht-muted);
+}
+.ht-ad-tag {
+  margin: 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--ht-ink);
+  font-size: 0.78rem;
+  font-weight: var(--w-semibold);
+}
+.ht-ad-link {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) 196px;
+  gap: 18px;
+  align-items: center;
+  color: inherit;
+  text-decoration: none;
+}
+.ht-ad-link:focus-visible {
+  outline: 3px solid var(--ht-ink);
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+.ht-ad-logo {
+  display: block;
+  width: 112px;
+  height: 112px;
+  object-fit: cover;
+  border-radius: var(--r-control);
+}
+.ht-ad-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ht-ad-title {
+  font-family: var(--font-display);
+  font-size: var(--step-1);
+  font-weight: var(--w-black);
+  line-height: 1.2;
+  color: var(--ht-ink);
+}
+.ht-ad-text { font-size: 0.93rem; line-height: 1.45; color: var(--ht-muted); }
+.ht-ad-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.ht-ad-chip {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: var(--w-semibold);
+}
+.ht-ad-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: var(--r-control);
+  background: var(--ht-yellow);
+  color: var(--ht-cta-ink);
+  font-weight: var(--w-bold);
+  text-align: center;
+}
+.ht-ad-link:hover .ht-ad-cta { background: var(--ht-yellow-hover); }
+
+/* Телефон: знак и текст в ряд, чипы и кнопка во всю ширину под ними. */
+@media (max-width: 640px) {
+  .ht-ad { padding: 14px; }
+  .ht-ad-link {
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 12px 14px;
+    align-items: start;
+  }
+  .ht-ad-logo { width: 72px; height: 72px; }
+  .ht-ad-title { font-size: 1.1rem; }
+  .ht-ad-text { font-size: 0.86rem; }
+  .ht-ad-cta { grid-column: 1 / -1; }
 }
 
 /* Блок платных мест. Отбит заливкой и рамкой, чтобы читался отдельно от

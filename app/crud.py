@@ -1179,7 +1179,7 @@ def record_contact_click(
     )
 
 
-AD_PLACES = ("strip", "card")
+AD_PLACES = ("strip", "card", "list")
 
 
 def record_ad_click(
@@ -1200,9 +1200,7 @@ def ad_clicks_summary(conn: sqlite3.Connection, ad: str) -> dict:
     """Нажатия на баннер: за сегодня, 7 и 30 дней, всего, и по положениям
     за 30 дней. Роботы не считаются. `since` - день первого нажатия.
 
-    С 24.11.2026 никто не зовёт: баннер убран с сайта, и блок с этими
-    числами убран со страницы «Оплаты». Записи в `ad_clicks` остались,
-    так что вернуть блок - значит снова позвать эту функцию.
+    С 06.12.2026 её снова зовёт страница «Оплаты» - для баннера Home Tutors.
     """
     def count(days: int | None, place: str | None = None) -> int:
         sql = "SELECT COUNT(*) AS n FROM ad_clicks WHERE ad = ? AND is_bot = 0"
@@ -1226,6 +1224,7 @@ def ad_clicks_summary(conn: sqlite3.Connection, ad: str) -> dict:
         "total": count(None),
         "month_strip": count(30, "strip"),
         "month_card": count(30, "card"),
+        "month_list": count(30, "list"),
         "since": (first["t"] or "") if first else "",
     }
 

@@ -1342,15 +1342,24 @@ def go_to_contact(request: Request, kind: str, provider_id: int, src: str = "car
     return RedirectResponse(target, status_code=302)
 
 
-# Рекламные баннеры: ключ из адреса /ad/<ключ> -> готовый текст письма в
-# WhatsApp администратора. Новый баннер - новая строка здесь и ссылка на
-# /ad/<ключ> в макросе ad_banner.
+# Рекламные баннеры: ключ из адреса /ad/<ключ> -> чей WhatsApp открыть и
+# готовый текст письма. Новый баннер - новая строка здесь и ссылка на
+# /ad/<ключ> в его макросе.
 #
-# С 24.11.2026 баннера на сайте нет, и своих чисел он больше нигде не
-# показывает. Адрес оставлен рабочим: по старой ссылке человек всё равно
-# попадёт в WhatsApp, а нажатие ляжет в ad_clicks.
+# vitamins: баннера на сайте нет с 24.11.2026, адрес оставлен рабочим, чтобы
+# старые ссылки вели в WhatsApp администратора.
+# hometutors: Home Tutors (подбор нянь-тьюторов), с 06.12.2026 карточкой
+# в каталоге главной. Номер - их собственный, из профиля Instagram
+# home_tutors_kz. Нажатия видны на /admin/payments, их отдаём рекламодателю.
 AD_TARGETS = {
-    "vitamins": "Здравствуйте! Пишу с сайта erekshe.kz. Хочу узнать про витамины и добавки.",
+    "vitamins": {
+        "phone": ADMIN_PHONE,
+        "text": "Здравствуйте! Пишу с сайта erekshe.kz. Хочу узнать про витамины и добавки.",
+    },
+    "hometutors": {
+        "phone": "77088112980",
+        "text": "Здравствуйте! Пишу с сайта erekshe.kz. Хочу подобрать няню для ребёнка.",
+    },
 }
 
 
@@ -1366,8 +1375,9 @@ def go_to_ad(request: Request, ad: str, place: str = "strip"):
             translate("Слишком много запросов. Попробуйте через минуту.", request_lang(request)),
             status_code=429,
         )
-    text = AD_TARGETS.get(ad)
-    target = wa_link(ADMIN_PHONE) if text else ""
+    ad_target = AD_TARGETS.get(ad) or {}
+    text = ad_target.get("text", "")
+    target = wa_link(ad_target.get("phone")) if text else ""
     if not target:
         raise HTTPException(status_code=404, detail="Ссылка не найдена")
     try:
@@ -2560,6 +2570,8 @@ def admin_payments(request: Request, saved: int = 0, removed: int = 0,
         clicks = crud.contact_clicks_counts(conn, payoff_days)
         shows_from = crud.promo_views_first_day(conn)
         starts = crud.provider_start_days(conn)
+        # Нажатия на баннер Home Tutors: эти числа обещаны рекламодателю.
+        ad_stats = crud.ad_clicks_summary(conn, "hometutors")
 
     # Идущие сроки - по близости конца, кончившиеся - свежие сверху, без
     # срока (оплаты есть, срок стёрли руками) - в самом конце.
@@ -2617,6 +2629,7 @@ def admin_payments(request: Request, saved: int = 0, removed: int = 0,
         "due_past_days": payments.DUE_PAST_DAYS,
         "payoff": payoff,
         "payoff_days": payoff_days,
+        "ad_stats": ad_stats,
         "shows_from": shows_from,
         "usual_cards": len(free_ids),
     }
