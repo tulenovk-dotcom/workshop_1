@@ -1764,7 +1764,7 @@ input:focus, select:focus, textarea:focus {
   padding: 14px 18px 18px;
   background: var(--ht-bg);
   border: 1px solid var(--ht-line);
-  border-radius: 12px;
+  border-radius: var(--r-block);
 }
 .ht-ad-top {
   display: flex;
