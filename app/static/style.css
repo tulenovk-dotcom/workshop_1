@@ -1717,7 +1717,12 @@ input:focus, select:focus, textarea:focus {
   border-radius: var(--r-block);
 }
 
-.pay h2 { margin: 0 0 12px; font-size: var(--step-1); }
+.pay h2 { margin: 0 0 10px; font-size: var(--step-1); }
+
+/* Вводная строка между заголовком и реквизитами: объясняет порядок -
+   проверка и оплата идут одновременно. Ширина ограничена, чтобы строка
+   не растягивалась на всю ширину блока и читалась за один проход. */
+.pay-lead { margin: 0 0 14px; max-width: 62ch; font-size: 0.95rem; }
 
 .pay-row {
   display: grid;
