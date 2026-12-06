@@ -6,10 +6,15 @@
   <a href="/admin/applications">Заявки{% if mod.applications %} ({{ mod.applications }}){% endif %}</a>
   <a href="/admin/reviews">Отзывы{% if mod.reviews %} ({{ mod.reviews }}){% endif %}</a>
   <a href="/admin/requests">Обращения{% if mod.requests %} ({{ mod.requests }}){% endif %}</a>
+  {#- Продвижение центров и реклама считаются порознь, а в меню
+      складываются: ссылка одна, и число на ней должно говорить, сколько
+      всего разговоров ждёт. Якорь ведёт туда, где это видно. #}
   {% set promo_due = promo_due_count() %}
+  {% set ad_due = ad_due_count() %}
+  {% set pay_due = promo_due + ad_due %}
   {#- Тот же янтарный сигнал, что у модерации: «здесь ждут вашего действия». #}
-  <a{% if promo_due %} class="admin-nav-flag"{% endif %}
-     href="/admin/payments{% if promo_due %}#due{% endif %}">Оплаты{% if promo_due %} (пора написать: {{ promo_due }}){% endif %}</a>
+  <a{% if pay_due %} class="admin-nav-flag"{% endif %}
+     href="/admin/payments{% if promo_due %}#due{% elif ad_due %}#ads{% endif %}">Оплаты{% if pay_due %} (пора написать: {{ pay_due }}){% endif %}</a>
   <a href="/admin/methods">Справочник методов</a>
   <a href="/admin/stats">Статистика</a>
   <a href="/admin/growth">Подключения</a>

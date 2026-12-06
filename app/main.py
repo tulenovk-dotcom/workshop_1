@@ -24,7 +24,7 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import crud, growth, payments, promo, geo
+from . import ads, crud, growth, payments, promo, geo
 from .database import DB_PATH, db_session, init_db, read_or_create_secret
 from .notifications import is_configured as telegram_configured, notify_new_application
 from .i18n import (
@@ -625,6 +625,21 @@ def promo_due_count() -> int:
     )
 
 
+def ad_due_count() -> int:
+    """Скольким рекламодателям пора написать о продлении размещения.
+
+    Считается отдельно от продвижения, а складывается только в меню: в
+    самой админке реклама и продвижение живут разными разделами, и
+    смешивать их числа было бы непонятно.
+    """
+    today = payments.today_local()
+    with db_session() as conn:
+        row = crud.ad_placement(conn, ads.CATALOG_AD)
+    if row is None:
+        return 0
+    return int(ads.needs_message(row["until"], row["notified_for"], today))
+
+
 templates.env.globals.update(
     ADMIN_PHONE=ADMIN_PHONE,
     PROMO_PLANS=PROMO_PLANS,
@@ -655,6 +670,7 @@ templates.env.globals.update(
     POLICY_UPDATED=POLICY_UPDATED,
     moderation_counts=moderation_counts,
     promo_due_count=promo_due_count,
+    ad_due_count=ad_due_count,
     health_markers=health_markers,
     static_url=static_url,
     manifest_url=manifest_url,
@@ -901,6 +917,9 @@ def index(
         # выдача по фильтрам, и только потом реклама среди неё.
         promoted, providers = promo.split(found)
         count_promo_views(conn, request, promoted)
+        # Рекламный баннер стоит, пока идёт оплаченный срок размещения.
+        # Срок кончился - место пустеет само, без правки шаблона.
+        ad_until = crud.ad_placed_until(conn, ads.CATALOG_AD)
         methods_map = {
             pid: offered_methods(rows)
             for pid, rows in crud.methods_for_providers(
@@ -910,6 +929,7 @@ def index(
         context = {
             "providers": providers,
             "promoted": promoted,
+            "show_ad": ads.is_active(ad_until),
             # Счётчик «Найдено» считает все подходящие записи, вместе с теми,
             # что уехали в блок: иначе число разойдётся с тем, что на экране.
             "found_count": len(found),
@@ -2549,10 +2569,36 @@ def promo_row(row, today) -> dict:
     }
 
 
+def ad_placement_view(row, today) -> dict:
+    """Размещение баннера для страницы «Оплаты»: даты, остаток, состояние.
+
+    Строку заводит запуск (`database.ensure_ad_placement`), но страница
+    должна открываться и без неё - иначе ошибка в одной таблице уронила
+    бы весь раздел оплат.
+    """
+    placed_on = (row["placed_on"] or "") if row else ""
+    until = (row["until"] or "") if row else ""
+    notified_for = ((row["notified_for"] or "").strip()) if row else ""
+    left = ads.days_left(until, today)
+    return {
+        "key": ads.CATALOG_AD,
+        "name": ads.ad_name(ads.CATALOG_AD),
+        "placed_on": placed_on,
+        "until": until,
+        "left": left,
+        "left_text": ads.left_text(until, today),
+        "active": left is not None and left >= 0,
+        "due": ads.needs_message(until, notified_for, today),
+        "notified": bool(notified_for) and notified_for == until,
+        "notified_at": (row["notified_at"] or "") if row else "",
+        "months": ads.DEFAULT_MONTHS,
+    }
+
+
 @app.get("/admin/payments", response_class=HTMLResponse)
 def admin_payments(request: Request, saved: int = 0, removed: int = 0,
                    error: str = "", error_until: str = "", error_amount: str = "",
-                   provider: int = 0):
+                   provider: int = 0, ad_saved: int = 0, ad_error: str = ""):
     if guard := require_admin(request):
         return guard
     today = payments.today_local()
@@ -2571,7 +2617,8 @@ def admin_payments(request: Request, saved: int = 0, removed: int = 0,
         shows_from = crud.promo_views_first_day(conn)
         starts = crud.provider_start_days(conn)
         # Нажатия на баннер Home Tutors: эти числа обещаны рекламодателю.
-        ad_stats = crud.ad_clicks_summary(conn, "hometutors")
+        ad_stats = crud.ad_clicks_summary(conn, ads.CATALOG_AD)
+        ad_row = crud.ad_placement(conn, ads.CATALOG_AD)
 
     # Идущие сроки - по близости конца, кончившиеся - свежие сверху, без
     # срока (оплаты есть, срок стёрли руками) - в самом конце.
@@ -2630,6 +2677,9 @@ def admin_payments(request: Request, saved: int = 0, removed: int = 0,
         "payoff": payoff,
         "payoff_days": payoff_days,
         "ad_stats": ad_stats,
+        "ad": ad_placement_view(ad_row, today),
+        "ad_saved": ad_saved,
+        "ad_error": ad_error,
         "shows_from": shows_from,
         "usual_cards": len(free_ids),
     }
@@ -2771,6 +2821,62 @@ async def admin_payment_notified(request: Request, provider_id: int):
         else:
             crud.mark_promo_notified(conn, provider_id)
     return RedirectResponse("/admin/payments#terms", status_code=REDIRECT)
+
+
+@app.post("/admin/payments/ad")
+async def admin_ad_placement(request: Request):
+    """Срок размещения баннера: поставить даты или продлить на месяц.
+
+    Две кнопки одной формы. «Продлить на месяц» считает срок сам - от
+    прежнего, если он ещё идёт; «Сохранить» берёт то, что вписали. Пустое
+    «до» при сохранении значит месяц от дня размещения: срок по
+    умолчанию, и считать его в уме не надо.
+    """
+    if guard := require_admin(request):
+        return guard
+    form = _form_defaults(await request.form())
+    key = ads.CATALOG_AD
+    with db_session() as conn:
+        row = crud.ad_placement(conn, key)
+        placed_now = (row["placed_on"] if row else "") or ""
+        until_now = (row["until"] if row else "") or ""
+
+        if form["extend"]:
+            placed_on = placed_now or payments.today_iso()
+            until = ads.extended(until_now)
+            crud.set_ad_placement(conn, key, placed_on, until)
+            return RedirectResponse("/admin/payments?ad_saved=1#ads", status_code=REDIRECT)
+
+        placed = payments.parse_day(form["placed_on"])
+        if placed is None:
+            return RedirectResponse(
+                "/admin/payments?ad_error=placed#ads", status_code=REDIRECT
+            )
+        if (form["until"] or "").strip():
+            until_day = payments.parse_day(form["until"])
+            if until_day is None:
+                return RedirectResponse(
+                    "/admin/payments?ad_error=until#ads", status_code=REDIRECT
+                )
+            until = until_day.isoformat()
+        else:
+            _, until = ads.default_term(placed.isoformat())
+        crud.set_ad_placement(conn, key, placed.isoformat(), until)
+    return RedirectResponse("/admin/payments?ad_saved=1#ads", status_code=REDIRECT)
+
+
+@app.post("/admin/payments/ad/notified")
+async def admin_ad_notified(request: Request):
+    """Отметка «написал рекламодателю» - или её снятие, если нажали зря."""
+    if guard := require_admin(request):
+        return guard
+    form = _form_defaults(await request.form())
+    with db_session() as conn:
+        if form["undo"]:
+            crud.clear_ad_notified(conn, ads.CATALOG_AD)
+        else:
+            crud.mark_ad_notified(conn, ads.CATALOG_AD)
+    return RedirectResponse("/admin/payments#ads", status_code=REDIRECT)
 
 
 def application_methods(conn, application) -> list:

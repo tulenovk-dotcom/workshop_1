@@ -1229,6 +1229,68 @@ def ad_clicks_summary(conn: sqlite3.Connection, ad: str) -> dict:
     }
 
 
+# --- Размещение баннеров ----------------------------------------------------
+#
+# Сколько баннер стоит и до какого дня. Правила срока - в app/ads.py,
+# сама строка заводится при первом запуске (database.ensure_ad_placement).
+
+
+def ad_placement(conn: sqlite3.Connection, ad: str) -> sqlite3.Row | None:
+    """Размещение баннера: даты и отметка «предупредил». Нет строки - None."""
+    return conn.execute(
+        "SELECT * FROM ad_placements WHERE ad = ?", (ad,)
+    ).fetchone()
+
+
+def ad_placed_until(conn: sqlite3.Connection, ad: str) -> str:
+    """По какой день баннер оплачен. Пусто - срока нет, показывать нечего."""
+    row = conn.execute(
+        "SELECT until FROM ad_placements WHERE ad = ?", (ad,)
+    ).fetchone()
+    return (row["until"] or "") if row else ""
+
+
+def set_ad_placement(
+    conn: sqlite3.Connection, ad: str, placed_on: str, until: str
+) -> None:
+    """Поставить баннеру даты размещения.
+
+    Отметка «предупредил» снимается: срок стал другим, и напоминание о
+    нём ещё не отправляли. Иначе продление молча прятало бы напоминание.
+    """
+    existing = ad_placement(conn, ad)
+    if existing is None:
+        conn.execute(
+            "INSERT INTO ad_placements (ad, placed_on, until, created_at)"
+            " VALUES (?, ?, ?, ?)",
+            (ad, placed_on, until, now_iso()),
+        )
+        return
+    conn.execute(
+        "UPDATE ad_placements SET placed_on = ?, until = ?,"
+        " notified_for = '', notified_at = '' WHERE ad = ?",
+        (placed_on, until, ad),
+    )
+
+
+def mark_ad_notified(conn: sqlite3.Connection, ad: str) -> None:
+    """Отметить, что о нынешнем сроке рекламодателю уже написали."""
+    conn.execute(
+        "UPDATE ad_placements SET notified_for = until, notified_at = ?"
+        " WHERE ad = ?",
+        (now_iso(), ad),
+    )
+
+
+def clear_ad_notified(conn: sqlite3.Connection, ad: str) -> None:
+    """Снять отметку «предупредил» - если нажали зря."""
+    conn.execute(
+        "UPDATE ad_placements SET notified_for = '', notified_at = ''"
+        " WHERE ad = ?",
+        (ad,),
+    )
+
+
 def contact_clicks_by_provider(
     conn: sqlite3.Connection, days: int | None
 ) -> list[sqlite3.Row]:

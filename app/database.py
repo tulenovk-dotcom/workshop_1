@@ -215,6 +215,28 @@ CREATE TABLE IF NOT EXISTS ad_clicks (
     is_bot INTEGER NOT NULL DEFAULT 0
 );
 
+-- Размещение рекламных баннеров: по строке на баннер.
+--
+-- У рекламодателя нет карточки в каталоге, и срок показа вешать некуда:
+-- у продвижения он лежит в providers.promo_until. Поэтому своя таблица -
+-- с какого дня баннер стоит и по какой день оплачен. Правила срока -
+-- в app/ads.py, там же месяц по умолчанию.
+--
+-- Персональных данных здесь нет: это договорённость с организацией.
+CREATE TABLE IF NOT EXISTS ad_placements (
+    -- Ключ баннера: тот же, что в адресе /ad/<ключ> и в ad_clicks.ad.
+    ad TEXT PRIMARY KEY,
+    -- С какого дня баннер на сайте и по какой день оплачен, 'ГГГГ-ММ-ДД'.
+    -- День окончания входит в срок.
+    placed_on TEXT NOT NULL DEFAULT '',
+    until TEXT NOT NULL DEFAULT '',
+    -- О каком сроке уже писали рекламодателю. Продлили - отметка
+    -- перестала совпадать с until, и напоминание вернётся само.
+    notified_for TEXT NOT NULL DEFAULT '',
+    notified_at TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT ''
+);
+
 -- Оплаты продвижения: по строке на каждую полученную оплату.
 --
 -- Строки не переписываются: продление добавляет новую, и видно всю
@@ -486,6 +508,40 @@ def migrate_provider_columns(conn: sqlite3.Connection) -> None:
         )
 
 
+def ensure_ad_placement(conn: sqlite3.Connection) -> None:
+    """Срок размещения баннера в каталоге, если его ещё нет.
+
+    Баннер виден, пока идёт оплаченный срок, - значит, без строки в
+    таблице его не было бы видно совсем. Поэтому при первом запуске
+    строка заводится сама: размещение со дня запуска на месяц
+    (`ads.DEFAULT_MONTHS`). Даты потом правятся на странице «Оплаты».
+
+    Это единственная запись, которую создаёт запуск. Уже существующую
+    строку не трогаем ни при каких условиях: там стоит то, о чём
+    договорились с рекламодателем, и перезатирать это выкатом нельзя.
+    """
+    from datetime import datetime, timezone
+
+    from .ads import CATALOG_AD, default_term
+
+    row = conn.execute(
+        "SELECT ad FROM ad_placements WHERE ad = ?", (CATALOG_AD,)
+    ).fetchone()
+    if row:
+        return
+    placed_on, until = default_term()
+    conn.execute(
+        "INSERT INTO ad_placements (ad, placed_on, until, created_at)"
+        " VALUES (?, ?, ?, ?)",
+        (
+            CATALOG_AD,
+            placed_on,
+            until,
+            datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        ),
+    )
+
+
 def init_db() -> None:
     from .reference import (
         DEFAULT_METHODS,
@@ -506,6 +562,7 @@ def init_db() -> None:
         migrate_application_columns(conn)
         migrate_request_columns(conn)
         conn.executescript(INDEXES)
+        ensure_ad_placement(conn)
         migrate_method_translations(conn)
         columns = {row["name"] for row in conn.execute("PRAGMA table_info(providers)")}
         if "logo_path" not in columns:

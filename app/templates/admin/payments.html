@@ -368,10 +368,72 @@
   {% endif %}
 </section>
 <section id="ads" class="pay-section">
-  <h2>Реклама Home Tutors: нажатия</h2>
-  <p class="admin-summary">Сколько раз нажали на баннер в каталоге главной и
-    ушли в WhatsApp Home Tutors. Роботы не считаются. Эти числа можно
-    отправлять рекламодателю.</p>
+  <h2>Реклама {{ ad.name }}</h2>
+  <p class="admin-summary">Баннер стоит в каталоге главной, сразу под блоком
+    продвижения. Пока идёт оплаченный срок - баннер на сайте; срок кончился -
+    место пустеет само, и платить за показ впустую никому не придётся.</p>
+
+  {% if ad_saved %}
+    <p class="notice notice-ok">Срок размещения сохранён:
+      {{ ad.placed_on|local_date }} - {{ ad.until|local_date }}.</p>
+  {% endif %}
+  {% if ad_error == 'placed' %}
+    <p class="notice notice-warn">Дата размещения непонятна. Впишите её как
+      06.12.2026. Ничего не сохранено.</p>
+  {% endif %}
+  {% if ad_error == 'until' %}
+    <p class="notice notice-warn">Дата в поле «Оплачено до» непонятна.
+      Впишите её как 06.01.2027 или оставьте поле пустым - тогда срок
+      посчитается сам. Ничего не сохранено.</p>
+  {% endif %}
+
+  {#- Единственное место раздела, где нужно действие: срок на исходе или
+      уже кончился. Поэтому плашка янтарная - та же, что у модерации. -#}
+  {% if ad.due %}
+    <p class="notice notice-warn">
+      Размещение {{ ad.name }}: {{ ad.left_text }}
+      ({{ 'оплачено до' if ad.active else 'было оплачено до' }}
+      {{ ad.until|local_date }}).
+      {% if ad.active %}Напишите рекламодателю о продлении{% else %}Баннер
+      с сайта уже убран{% endif %}, а потом поставьте новый срок ниже.
+    </p>
+    <form method="post" action="/admin/payments/ad/notified">
+      <button type="submit" class="btn btn-small">Предупредил</button>
+    </form>
+  {% elif ad.notified %}
+    <p class="hint">О нынешнем сроке рекламодателю уже написали
+      {{ ad.notified_at|local_date }}.</p>
+    <form method="post" action="/admin/payments/ad/notified">
+      <input type="hidden" name="undo" value="1">
+      <button type="submit" class="btn btn-small btn-ghost">Не писал</button>
+    </form>
+  {% endif %}
+
+  <div class="stat-strip">
+    <p class="stat-figure">
+      <span class="stat-num">{{ ad.placed_on|local_date if ad.placed_on else '—' }}</span>
+      <span class="stat-label">размещено с</span>
+    </p>
+    <p class="stat-figure">
+      <span class="stat-num">{{ ad.until|local_date if ad.until else '—' }}</span>
+      <span class="stat-label">{{ 'оплачено до' if ad.active else 'было оплачено до' }}</span>
+    </p>
+  </div>
+  {#- Срок словами, а не числом в плашке: «осталось 12 дней» читается
+      сразу, а «12» рядом с датами пришлось бы разгадывать. -#}
+  {% if ad.until %}
+    <p class="hint">{{ ad.left_text|capitalize }}.
+      {% if ad.active %}Баннер на сайте.{% else %}Баннера на сайте нет:
+      размещение кончилось.{% endif %}</p>
+  {% else %}
+    <p class="hint">Срок не задан, и баннера на сайте нет. Поставьте даты
+      размещения ниже.</p>
+  {% endif %}
+
+  <h3>Нажатия на баннер</h3>
+  <p class="admin-summary">Сколько раз нажали на баннер и ушли в WhatsApp
+    {{ ad.name }}. Роботы не считаются. Эти числа можно отправлять
+    рекламодателю.</p>
   <div class="stat-strip">
     <p class="stat-figure"><span class="stat-num">{{ ad_stats.today }}</span>
       <span class="stat-label">сегодня</span></p>
@@ -387,6 +449,33 @@
   {% else %}
     <p class="hint">Нажатий пока не было.</p>
   {% endif %}
+
+  <h3>Срок размещения</h3>
+  <form class="admin-form" method="post" action="/admin/payments/ad">
+    <div class="field">
+      <label for="ad_placed_on">Размещено с *</label>
+      <p class="hint">День, когда баннер появился на сайте.</p>
+      <input type="date" id="ad_placed_on" name="placed_on" required
+             value="{{ ad.placed_on or today }}">
+    </div>
+
+    <div class="field">
+      <label for="ad_until">Оплачено до</label>
+      <p class="hint">Пусто - месяц от дня размещения. Этот день входит в
+        срок: баннер виден и в него.</p>
+      <input type="text" id="ad_until" name="until" inputmode="numeric"
+             placeholder="ДД.ММ.ГГГГ" autocomplete="off"
+             value="{{ ad.until|local_date if ad.until else '' }}">
+    </div>
+
+    <div class="filter-actions">
+      <button type="submit" class="btn btn-primary">Сохранить срок</button>
+      {#- Продление считается само и от прежнего срока, а не от сегодня:
+          оплатили за неделю до конца - эта неделя не пропадает. -#}
+      <button type="submit" name="extend" value="1" class="btn">Продлить на
+        месяц</button>
+    </div>
+  </form>
 </section>
 <script src="{{ static_url('pick-search.js') }}" defer></script>
 {% endblock %}

@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 
-from . import crud, payments
+from . import ads, crud, payments
 from .database import db_session
 from .reference import DEFAULT_METHODS, METHOD_TRANSLATIONS_KK, promo_plan
 
@@ -482,6 +482,19 @@ def seed_if_empty(with_demo: bool = False) -> None:
 
         if not fresh:
             return
+
+        # Срок размещения рекламы на стенде ставится так, чтобы было видно
+        # напоминание: месяц, из которого осталось три дня. Баннер при этом
+        # ещё на сайте, а на странице «Оплаты» уже горит янтарная плашка и
+        # в меню стоит «Оплаты (пора написать: ...)» - то есть обе стороны
+        # правила видны сразу, без ожидания месяца.
+        today = payments.today_local()
+        crud.set_ad_placement(
+            conn,
+            ads.CATALOG_AD,
+            (today - timedelta(days=27)).isoformat(),
+            (today + timedelta(days=3)).isoformat(),
+        )
 
         for item in TEST_APPLICATIONS:
             data = {**APPLICATION_DEFAULTS, **item}

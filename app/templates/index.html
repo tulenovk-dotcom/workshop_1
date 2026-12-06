@@ -202,15 +202,19 @@
 </div>
 {% endif %}
 
+{#- Баннер Home Tutors стоит сразу под блоком продвижения, до обычного
+    списка: оба места платные, и идут они подряд, одно за другим. Внутри
+    списка он раньше стоял после второй карточки и терялся между ними.
+
+    `show_ad` приходит из обработчика: баннер виден, пока идёт оплаченный
+    срок размещения (таблица `ad_placements`, правила в app/ads.py). -#}
+{% if show_ad %}
+  {{ ui.ad_hometutors('list') }}
+{% endif %}
+
 <div class="cards" data-catalog-list data-page-size="10">
   {% for p in providers %}
     {{ ui.provider_card(p, methods_map.get(p.id, [])) }}
-    {#- Баннер Home Tutors после второй карточки: родитель сначала видит
-        каталог, ради которого пришёл. Если нашлась одна карточка - после
-        неё. -#}
-    {% if loop.index == 2 or (loop.last and loop.length < 2) %}
-      {{ ui.ad_hometutors('list') }}
-    {% endif %}
   {% endfor %}
 </div>
 
