@@ -792,6 +792,18 @@ input[type="url"], input[type="date"], select, textarea {
   border-radius: 10px;
 }
 
+/* Поле с датой на айфоне ведёт себя не как остальные: Safari даёт ему
+   свою ширину от содержимого, и на узком экране оно вылезало за рамку
+   карточки, а дата стояла по центру, тогда как у соседних полей текст
+   слева. Снимаем родной вид, разрешаем полю сжиматься и ставим текст
+   слева - тогда оно встаёт в ряд с остальными. */
+input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  text-align: left;
+}
+
 textarea { resize: vertical; }
 
 input:focus, select:focus, textarea:focus {
