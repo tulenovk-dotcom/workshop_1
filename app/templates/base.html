@@ -95,6 +95,9 @@
       <img class="logo-mark" src="{{ static_url('logo.webp') }}" alt="Erekshe"
            width="49" height="46">
       <span class="logo-text">{{ t('Каталог помощи детям с аутизмом') }}<span>{{ t('Казахстан') }}</span></span>
+      {# Короткая подпись для телефона: длинная там повторяла бы заголовок
+         страницы, который стоит сразу под шапкой. #}
+      <span class="logo-short">erekshe.kz</span>
     </a>
     <nav class="site-nav">
       <a href="{{ url('/') }}">{{ t('Каталог') }}</a>
@@ -118,6 +121,42 @@
         <a class="auth-link auth-link-quiet" href="/admin">{{ t('Админка') }}</a>
         <a class="auth-link auth-link-quiet" href="/admin/logout">{{ t('Выйти') }}</a>
       {% endif %}
+    </div>
+    {# Шапка телефона: язык и меню двумя маленькими кнопками в одной строке
+       с логотипом. Строчное меню и кнопки выше на телефоне скрыты стилями,
+       а этот блок скрыт на компьютере. Раскрывается без скриптов
+       (details), header.js лишь закрывает список нажатием мимо него. #}
+    <div class="header-compact">
+      <details class="header-drop">
+        <summary class="header-drop-btn" aria-label="{{ t('Язык сайта') }}: {{ LANGUAGES[lang] }}">
+          {{ LANGUAGES[lang] }}
+          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 3.5 5 7l3.5-3.5"></path></svg>
+        </summary>
+        <div class="header-drop-list header-drop-lang">
+          {% for code, label in LANGUAGES.items() %}
+            {% if code == lang %}
+              <span class="lang-current" aria-current="true">{{ label }}</span>
+            {% else %}
+              <a href="{{ lang_links[code] }}" hreflang="{{ code }}">{{ label }}</a>
+            {% endif %}
+          {% endfor %}
+        </div>
+      </details>
+      <details class="header-drop">
+        <summary class="header-drop-btn header-menu-btn" aria-label="{{ t('Меню') }}">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5.5h14M3 10h14M3 14.5h14"></path></svg>
+        </summary>
+        <nav class="header-drop-list" aria-label="{{ t('Меню') }}">
+          <a href="{{ url('/') }}">{{ t('Каталог') }}</a>
+          <a href="{{ url('/methods') }}">{{ t('Методы помощи') }}</a>
+          <a href="{{ url('/early-signs') }}">{{ t('Ранние признаки аутизма') }}</a>
+          <a class="header-drop-cta" href="{{ url('/dlya-specialistov') }}">{{ t('Разместиться в каталоге') }}</a>
+          {% if request.session.get('admin') %}
+            <a href="/admin">{{ t('Админка') }}</a>
+            <a href="/admin/logout">{{ t('Выйти') }}</a>
+          {% endif %}
+        </nav>
+      </details>
     </div>
   </div>
 </header>
@@ -210,5 +249,6 @@
   </svg>
 </button>
 <script src="{{ static_url('totop.js') }}" defer></script>
+<script src="{{ static_url('header.js') }}" defer></script>
 </body>
 </html>
