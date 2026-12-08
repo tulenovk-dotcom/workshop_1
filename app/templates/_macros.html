@@ -110,7 +110,7 @@
 
       <p class="pc-line">
         <span class="pc-key">{{ t('Где заниматься') }}:</span>
-        {{ t(PROVIDER_TYPES.get(p.provider_type, p.provider_type)) }}{% if p.specialty %}, {{ t(p.specialty) }}{% endif %}
+        {{ t(PROVIDER_TYPES.get(p.provider_type, p.provider_type)) }}{% if p.specialty %}, <span class="pc-nowrap">{{ t(p.specialty) }}</span>{% endif %}
         {% if p.is_test %}<span class="chip chip-test">{{ t('тестовая запись') }}</span>{% endif %}
       </p>
       <p class="pc-line"><span class="pc-key">{{ t('Возраст детей') }}:</span> {{ age_line(p) }}</p>

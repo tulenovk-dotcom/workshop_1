@@ -2937,19 +2937,28 @@ tr[hidden] { display: none; }
   .filters-foot .filter-actions { margin-left: 0; width: 100%; }
   .method-cards, .admin-form, .review-form, .methods-picker,
   .info-grid { grid-template-columns: 1fr; }
-  /* Карточка в списке на телефоне: название стоит справа от лого, оценка
-     или «Нет отзывов» под названием - отдельной строки под лого нет,
-     карточка ниже. Разметка та же, что на компьютере: обёртки .pc-media и
+  /* Карточка в списке на телефоне - компактная. Сверху лого, справа от
+     него название, под названием вид места («Реабилитационный центр»,
+     без подписи «Где заниматься:») и «Нет отзывов». Звёздочка с оценкой -
+     в правом верхнем углу, напротив названия. Кнопка связи и «Подробнее»
+     в одну строку. Разметка та же, что на компьютере: обёртки .pc-media и
      .pc-main «растворяются» (display: contents), и их части раскладываются
      прямо по сетке карточки. Всё остальное идёт ниже на всю ширину. */
-  .card.provider-card { grid-template-columns: 72px minmax(0, 1fr); gap: 7px 12px; padding: 16px; }
+  .card.provider-card { grid-template-columns: 64px minmax(0, 1fr) auto; gap: 3px 12px; padding: 14px 16px; }
   .pc-media, .pc-main { display: contents; }
-  .pc-media .logo-xl { grid-column: 1; grid-row: 1 / span 2; align-self: start; max-width: 72px; font-size: 1.35rem; }
-  .pc-main > * { grid-column: 1 / -1; }
-  .pc-main > .pc-name { grid-column: 2; grid-row: 1; align-self: end; margin: 0; }
-  .pc-media .rating { grid-column: 2; grid-row: 2; align-self: start; text-align: left; }
-  .pc-main > .badges { margin-top: 5px; }
-  .pc-side { margin-top: 7px; }
+  .pc-media .logo-xl { grid-column: 1; grid-row: 1 / span 3; align-self: start; max-width: 64px; font-size: 1.25rem; }
+  .pc-main > * { grid-column: 1 / -1; margin-top: 3px; }
+  .pc-main > .pc-name { grid-column: 2; grid-row: 1; align-self: start; margin: 0; }
+  .pc-main > .badges + .pc-line { grid-column: 2 / -1; grid-row: 2; margin: 0; font-size: 0.85rem; line-height: 1.3; color: var(--muted); }
+  .pc-main > .badges + .pc-line .pc-key { display: none; }
+  .pc-nowrap { white-space: nowrap; }
+  .pc-media .rating { grid-column: 3; grid-row: 1; align-self: start; margin-top: 3px; font-size: 0.9rem; }
+  .pc-media .rating-empty { grid-column: 2 / -1; grid-row: 3; margin-top: 0; font-size: 0.85rem; }
+  .pc-main > .badges { margin-top: 8px; gap: 5px; }
+  .pc-main .badges .badge { padding: 3px 9px; }
+  .pc-side { margin-top: 7px; padding-top: 12px; gap: 10px 12px; }
+  .pc-side .btn-cta { flex: 1 1 auto; width: auto; padding: 10px 12px; }
+  .pc-side .pc-more { margin: 0; white-space: nowrap; }
   .rating { margin-left: 0; }
   .actions .btn, .filter-actions .btn { flex: 1 1 auto; }
   .moderation-cols { grid-template-columns: 1fr; }
