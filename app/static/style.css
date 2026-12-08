@@ -2953,7 +2953,7 @@ tr[hidden] { display: none; }
   .pc-main > .badges + .pc-line .pc-key { display: none; }
   .pc-nowrap { white-space: nowrap; }
   .pc-media .rating { grid-column: 3; grid-row: 1; align-self: start; margin-top: 3px; font-size: 0.9rem; }
-  .pc-media .rating-empty { grid-column: 2 / -1; grid-row: 3; margin-top: 0; font-size: 0.85rem; }
+  .pc-media .rating-empty { grid-column: 2 / -1; grid-row: 3; margin-top: 0; font-size: 0.85rem; text-align: left; }
   .pc-main > .badges { margin-top: 8px; gap: 5px; }
   .pc-main .badges .badge { padding: 3px 9px; }
   .pc-side { margin-top: 7px; padding-top: 12px; gap: 10px 12px; }
