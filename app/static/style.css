@@ -2937,9 +2937,19 @@ tr[hidden] { display: none; }
   .filters-foot .filter-actions { margin-left: 0; width: 100%; }
   .method-cards, .admin-form, .review-form, .methods-picker,
   .info-grid { grid-template-columns: 1fr; }
-  .card.provider-card { grid-template-columns: 1fr; padding: 16px; }
-  .pc-media { flex-direction: row; align-items: center; text-align: left; gap: 12px; }
-  .pc-media .logo-xl { max-width: 72px; font-size: 1.35rem; }
+  /* Карточка в списке на телефоне: название стоит справа от лого, оценка
+     или «Нет отзывов» под названием - отдельной строки под лого нет,
+     карточка ниже. Разметка та же, что на компьютере: обёртки .pc-media и
+     .pc-main «растворяются» (display: contents), и их части раскладываются
+     прямо по сетке карточки. Всё остальное идёт ниже на всю ширину. */
+  .card.provider-card { grid-template-columns: 72px minmax(0, 1fr); gap: 7px 12px; padding: 16px; }
+  .pc-media, .pc-main { display: contents; }
+  .pc-media .logo-xl { grid-column: 1; grid-row: 1 / span 2; align-self: start; max-width: 72px; font-size: 1.35rem; }
+  .pc-main > * { grid-column: 1 / -1; }
+  .pc-main > .pc-name { grid-column: 2; grid-row: 1; align-self: end; margin: 0; }
+  .pc-media .rating { grid-column: 2; grid-row: 2; align-self: start; text-align: left; }
+  .pc-main > .badges { margin-top: 5px; }
+  .pc-side { margin-top: 7px; }
   .rating { margin-left: 0; }
   .actions .btn, .filter-actions .btn { flex: 1 1 auto; }
   .moderation-cols { grid-template-columns: 1fr; }
