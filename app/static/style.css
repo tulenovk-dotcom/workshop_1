@@ -3032,7 +3032,7 @@ tr[hidden] { display: none; }
   .site-header .site-nav,
   .site-header .header-auth,
   .site-header .logo-text { display: none; }
-  .site-header .logo-short { display: inline; }
+  .site-header .logo-short { display: inline; font-size: 1.3rem; }
   .site-header .header-compact { display: flex; }
   .header-inner { flex-wrap: nowrap; padding-top: 8px; padding-bottom: 8px; }
   .btn-outline { width: 100%; text-align: center; }
@@ -3043,8 +3043,11 @@ tr[hidden] { display: none; }
   .home-intro h1 { font-size: 22px; line-height: 1.25; margin-bottom: 8px; max-width: none; }
   /* От описания на телефоне видна одна строка - кого здесь можно найти.
      Фраза про доказанность скрыта, но в разметке остаётся. */
-  .home-intro .home-lead { margin-bottom: 14px; font-size: 15px; line-height: 1.45; }
+  .home-intro .home-lead { margin-bottom: 8px; font-size: 15px; line-height: 1.45; }
   .home-lead-more { display: none; }
+  /* Плашка помощника ниже ростом и ближе к соседям сверху и снизу. */
+  .home-top { gap: 12px; }
+  .helper-link { padding: 10px 16px; line-height: 1.35; }
   /* Над содержимым страницы отступ меньше: на телефоне каждый лишний
      десяток пикселей сверху - это строка, которую не видно без прокрутки. */
   main.container { padding-top: 14px; }
