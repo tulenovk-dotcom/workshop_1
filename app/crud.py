@@ -1605,6 +1605,7 @@ def promo_providers(conn: sqlite3.Connection) -> list[sqlite3.Row]:
         """
         SELECT p.id, p.name, p.city, p.is_test, p.phone, p.whatsapp,
                p.promo_until, p.promo_notified_for, p.promo_notified_at,
+               p.promo_replied_for, p.promo_replied_at,
                COUNT(pay.id) AS payments,
                COALESCE(SUM(pay.amount), 0) AS paid_total,
                MAX(pay.paid_on) AS last_paid_on
@@ -1650,9 +1651,88 @@ def clear_promo_notified(conn: sqlite3.Connection, provider_id: int) -> None:
     )
 
 
+def promo_reminder_days(conn: sqlite3.Connection) -> dict[int, list[str]]:
+    """Когда писали о продлении: место занятий -> даты отправок о его
+    нынешнем сроке (по Гринвичу, как в базе), по порядку.
+
+    Отправки о прошлых сроках сюда не попадают: продлили - и счёт
+    повторов начинается заново.
+    """
+    rows = conn.execute(
+        """
+        SELECT r.provider_id, r.sent_at
+          FROM promo_reminders r
+          JOIN providers p ON p.id = r.provider_id
+         WHERE r.promo_until = p.promo_until
+         ORDER BY r.sent_at
+        """
+    ).fetchall()
+    result: dict[int, list[str]] = {}
+    for row in rows:
+        result.setdefault(row["provider_id"], []).append(row["sent_at"])
+    return result
+
+
+def add_promo_reminder(
+    conn: sqlite3.Connection, provider_id: int, kind: str, channel: str = "manual"
+) -> None:
+    """Записать, что о нынешнем сроке написали. Заодно ставится прежняя
+    отметка «предупредил», чтобы таблица сроков показывала то же самое."""
+    row = conn.execute(
+        "SELECT promo_until FROM providers WHERE id = ?", (provider_id,)
+    ).fetchone()
+    if row is None or not (row["promo_until"] or "").strip():
+        return
+    conn.execute(
+        "INSERT INTO promo_reminders (provider_id, promo_until, kind, channel, sent_at)"
+        " VALUES (?, ?, ?, ?, ?)",
+        (provider_id, row["promo_until"], kind, channel, now_iso()),
+    )
+    mark_promo_notified(conn, provider_id)
+
+
+def undo_last_promo_reminder(conn: sqlite3.Connection, provider_id: int) -> None:
+    """Убрать последнюю отметку об отправке - если нажали по ошибке."""
+    conn.execute(
+        """
+        DELETE FROM promo_reminders WHERE id = (
+            SELECT r.id FROM promo_reminders r
+              JOIN providers p ON p.id = r.provider_id
+             WHERE r.provider_id = ? AND r.promo_until = p.promo_until
+             ORDER BY r.sent_at DESC, r.id DESC LIMIT 1)
+        """,
+        (provider_id,),
+    )
+    left = conn.execute(
+        "SELECT COUNT(*) FROM promo_reminders r JOIN providers p ON p.id = r.provider_id"
+        " WHERE r.provider_id = ? AND r.promo_until = p.promo_until",
+        (provider_id,),
+    ).fetchone()[0]
+    if not left:
+        clear_promo_notified(conn, provider_id)
+
+
+def mark_promo_replied(conn: sqlite3.Connection, provider_id: int, undo: bool = False) -> None:
+    """Человек ответил на напоминание - повторы о нынешнем сроке прекращаются.
+    Запоминается сам срок: после продления отметка к новому сроку не подходит."""
+    if undo:
+        conn.execute(
+            "UPDATE providers SET promo_replied_for = '', promo_replied_at = ''"
+            " WHERE id = ?",
+            (provider_id,),
+        )
+        return
+    conn.execute(
+        "UPDATE providers SET promo_replied_for = promo_until,"
+        " promo_replied_at = ? WHERE id = ?",
+        (now_iso(), provider_id),
+    )
+
+
 def promo_terms(conn: sqlite3.Connection) -> list[sqlite3.Row]:
     """Только сроки и отметки - для счётчика в меню админки, на каждой странице."""
     return conn.execute(
-        "SELECT id, promo_until, promo_notified_for FROM providers"
+        "SELECT id, promo_until, promo_notified_for, promo_notified_at,"
+        " promo_replied_for FROM providers"
         " WHERE TRIM(promo_until) <> ''"
     ).fetchall()

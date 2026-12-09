@@ -24,7 +24,7 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import ads, crud, growth, payments, promo, geo
+from . import ads, crud, growth, payments, promo, renewal, geo
 from .database import DB_PATH, db_session, init_db, read_or_create_secret
 from .notifications import is_configured as telegram_configured, notify_new_application
 from .i18n import (
@@ -619,9 +619,10 @@ def promo_due_count() -> int:
     today = payments.today_local()
     with db_session() as conn:
         rows = crud.promo_terms(conn)
+        sends = crud.promo_reminder_days(conn)
     return sum(
         1 for row in rows
-        if payments.needs_message(row["promo_until"], row["promo_notified_for"], today)
+        if reminder_state(row, sends.get(row["id"], []), today)["step"]
     )
 
 
@@ -2553,16 +2554,48 @@ MONTHS_IN = ("январе", "феврале", "марте", "апреле", "м
              "июле", "августе", "сентябре", "октябре", "ноябре", "декабре")
 
 
-def promo_row(row, today) -> dict:
+def reminder_state(row, sent_at, today) -> dict:
+    """Где карточка в цепочке напоминаний о продлении (app/renewal.py).
+
+    `sent_at` - времена отправок о нынешнем сроке. Если их нет, но стоит
+    прежняя отметка «предупредил» об этом же сроке (её ставили руками до
+    появления напоминаний), она засчитывается как первое сообщение: иначе
+    тем, кому уже написали, агент написал бы «первое» ещё раз.
+    """
+    until = (row["promo_until"] or "").strip()
+    sent = [local_day(value) for value in sent_at]
+    notified_for = (row["promo_notified_for"] or "").strip()
+    if not sent and until and notified_for == until and row["promo_notified_at"]:
+        sent = [local_day(row["promo_notified_at"])]
+    replied = bool(until) and (row["promo_replied_for"] or "").strip() == until
+    step = renewal.next_step(until, sent, replied, today)
+    next_on = None if step else renewal.next_date(until, sent, replied, today)
+    return {
+        "step": step,
+        "sent_count": len(sent),
+        "last_sent": sent[-1].isoformat() if sent else "",
+        "next_on": next_on.isoformat() if next_on else "",
+        "replied": replied,
+    }
+
+
+def local_day(value: str):
+    """Дата события по Казахстану: в базе время по Гринвичу."""
+    return payments.parse_day(local_date(value)) or payments.parse_day((value or "")[:10])
+
+
+def promo_row(row, today, sent_at=()) -> dict:
     """Строка таблицы сроков с посчитанным остатком и состоянием."""
     left = payments.days_left(row["promo_until"], today)
     notified_for = (row["promo_notified_for"] or "").strip()
+    reminder = reminder_state(row, list(sent_at), today)
     return {
         **dict(row),
         "left": left,
         "left_text": payments.left_text(left),
         "active": left is not None and left >= 0,
-        "due": payments.needs_message(row["promo_until"], notified_for, today),
+        "due": bool(reminder["step"]),
+        "reminder": reminder,
         # Отметка относится только к нынешнему сроку. После продления она
         # остаётся в базе, но к новому сроку уже не подходит.
         "notified": bool(notified_for) and notified_for == row["promo_until"],
@@ -2604,7 +2637,9 @@ def admin_payments(request: Request, saved: int = 0, removed: int = 0,
     today = payments.today_local()
     with db_session() as conn:
         money = crud.promo_money(conn, today.strftime("%Y-%m"))
-        rows = [promo_row(row, today) for row in crud.promo_providers(conn)]
+        sends = crud.promo_reminder_days(conn)
+        rows = [promo_row(row, today, sends.get(row["id"], []))
+                for row in crud.promo_providers(conn)]
         journal = crud.list_promo_payments(conn)
         choices = crud.provider_choices(conn)
         saved_payment = crud.get_promo_payment(conn, saved) if saved else None
@@ -2655,6 +2690,17 @@ def admin_payments(request: Request, saved: int = 0, removed: int = 0,
             "clicks_usual": promo.usual_text(promo.usual_for_days(clicks_rate, days)),
         })
 
+    # Готовый текст напоминания для каждого, кому пора написать: те же
+    # числа, что в таблице «Что дало продвижение».
+    payoff_by_id = {item["id"]: item for item in payoff}
+    for r in due:
+        stats = payoff_by_id.get(r["id"], {})
+        r["message"] = renewal.message(
+            r["reminder"]["step"], r["name"], r["promo_until"], stats,
+            r["reminder"]["sent_count"], today, payoff_days,
+        )
+        r["wa_url"] = renewal.wa_url(r["whatsapp"], r["message"])
+
     context = {
         "money": money,
         "month_in": MONTHS_IN[today.month - 1],
@@ -2674,6 +2720,8 @@ def admin_payments(request: Request, saved: int = 0, removed: int = 0,
         "payments_word": payments.plural_payments(money["payments"]),
         "due_soon_days": payments.DUE_SOON_DAYS,
         "due_past_days": payments.DUE_PAST_DAYS,
+        "repeat_days": renewal.REPEAT_EVERY_DAYS,
+        "max_messages": renewal.MAX_MESSAGES,
         "payoff": payoff,
         "payoff_days": payoff_days,
         "ad_stats": ad_stats,
@@ -2821,6 +2869,30 @@ async def admin_payment_notified(request: Request, provider_id: int):
         else:
             crud.mark_promo_notified(conn, provider_id)
     return RedirectResponse("/admin/payments#terms", status_code=REDIRECT)
+
+
+@app.post("/admin/payments/reminder/{provider_id}")
+async def admin_payment_reminder(request: Request, provider_id: int):
+    """Кнопки напоминаний о продлении: «Отправил», «Ответил» и их отмена."""
+    if guard := require_admin(request):
+        return guard
+    form = await request.form()
+    action = form.get("action", "")
+    today = payments.today_local()
+    with db_session() as conn:
+        if action == "sent":
+            row = next((r for r in crud.promo_providers(conn) if r["id"] == provider_id), None)
+            if row is not None:
+                sends = crud.promo_reminder_days(conn).get(provider_id, [])
+                step = reminder_state(row, sends, today)["step"] or renewal.REPEAT
+                crud.add_promo_reminder(conn, provider_id, step)
+        elif action == "undo_sent":
+            crud.undo_last_promo_reminder(conn, provider_id)
+        elif action == "replied":
+            crud.mark_promo_replied(conn, provider_id)
+        elif action == "unreplied":
+            crud.mark_promo_replied(conn, provider_id, undo=True)
+    return RedirectResponse("/admin/payments#due", status_code=REDIRECT)
 
 
 @app.post("/admin/payments/ad")

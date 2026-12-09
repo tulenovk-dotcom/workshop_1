@@ -48,17 +48,15 @@
 {% if due %}
 <section class="pay-due" id="due">
   <h2>Кому написать</h2>
-  <p class="pay-due-note">Срок кончается в ближайшие {{ due_soon_days }} дней
-    или кончился не больше {{ due_past_days }} дней назад. Написали - нажмите
-    «Предупредил», и запись уйдёт отсюда до следующего срока.</p>
+  <p class="pay-due-note">Первое сообщение - за {{ due_soon_days }} дней до конца
+    срока, с числами по карточке. Если человек молчит, через {{ repeat_days }}
+    дня он появится здесь снова с коротким повтором, всего не больше
+    {{ max_messages }} сообщений. Отправили - нажмите «Отправил». Ответил -
+    «Ответил», и повторы прекратятся.</p>
   <ul class="pay-due-list">
     {% for r in due %}
       {% set until = r.promo_until|local_date %}
-      {% if r.active %}
-        {% set text = 'Здравствуйте! Это каталог erekshe.kz. Продвижение карточки «' ~ r.name ~ '» оплачено до ' ~ until ~ '. Хотите продлить?' %}
-      {% else %}
-        {% set text = 'Здравствуйте! Это каталог erekshe.kz. Продвижение карточки «' ~ r.name ~ '» закончилось ' ~ until ~ '. Хотите продлить?' %}
-      {% endif %}
+      {% set rem = r.reminder %}
       <li class="pay-due-item">
         <div class="pay-due-who">
           <a href="/admin/providers/{{ r.id }}/edit">{{ r.name }}</a>
@@ -68,17 +66,33 @@
         <p class="pay-due-when">
           <strong>{{ r.left_text|capitalize }}</strong>
           <span class="muted">{{ 'оплачено до' if r.active else 'было оплачено до' }} {{ until }}</span>
+          <span class="muted">
+            {% if rem.sent_count %}повтор {{ rem.sent_count }} из {{ max_messages - 1 }},
+              прошлое сообщение {{ rem.last_sent|local_date }}
+            {% else %}первое сообщение{% endif %}
+          </span>
         </p>
+        <details class="pay-due-text">
+          <summary>Текст сообщения</summary>
+          <pre>{{ r.message }}</pre>
+        </details>
         <div class="row-actions">
-          {% if r.whatsapp %}
+          {% if r.wa_url %}
             <a class="btn btn-small btn-primary" target="_blank" rel="noopener"
-               href="{{ r.whatsapp|wa_link }}?text={{ text|urlencode }}">Написать в WhatsApp</a>
+               href="{{ r.wa_url }}">Написать в WhatsApp</a>
           {% elif r.phone %}
             <a class="btn btn-small btn-primary" href="tel:{{ r.phone }}">Позвонить</a>
           {% endif %}
-          <form method="post" action="/admin/payments/notified/{{ r.id }}">
-            <button type="submit" class="btn btn-small">Предупредил</button>
+          <form method="post" action="/admin/payments/reminder/{{ r.id }}">
+            <input type="hidden" name="action" value="sent">
+            <button type="submit" class="btn btn-small">Отправил</button>
           </form>
+          {% if rem.sent_count %}
+            <form method="post" action="/admin/payments/reminder/{{ r.id }}">
+              <input type="hidden" name="action" value="replied">
+              <button type="submit" class="btn btn-small">Ответил</button>
+            </form>
+          {% endif %}
           <a class="btn btn-small btn-ghost"
              href="/admin/payments?provider={{ r.id }}#pay-form">Записать оплату</a>
         </div>
@@ -114,10 +128,15 @@
               <td>{{ r.promo_until|local_date if r.promo_until else '—' }}</td>
               <td>
                 {{ r.left_text or 'срок не задан' }}
-                {% if r.notified %}
-                  <div class="muted">предупредили {{ r.promo_notified_at|local_date }}</div>
+                {% if r.reminder.replied %}
+                  <div class="muted">ответил {{ r.promo_replied_at|local_date }}</div>
                 {% elif r.due %}
                   <div><span class="chip chip-flag">пора написать</span></div>
+                {% elif r.reminder.sent_count %}
+                  <div class="muted">сообщений: {{ r.reminder.sent_count }}{% if r.reminder.next_on %},
+                    следующее {{ r.reminder.next_on|local_date }}{% endif %}</div>
+                {% elif r.notified %}
+                  <div class="muted">предупредили {{ r.promo_notified_at|local_date }}</div>
                 {% endif %}
               </td>
               <td class="stat-col-num">{{ r.payments }}</td>
@@ -126,10 +145,21 @@
                 <div class="row-actions">
                   <a class="btn btn-small"
                      href="/admin/payments?provider={{ r.id }}#pay-form">Продлить</a>
-                  {% if r.notified %}
-                    <form method="post" action="/admin/payments/notified/{{ r.id }}">
-                      <input type="hidden" name="undo" value="1">
-                      <button type="submit" class="btn btn-small btn-ghost">Снять отметку</button>
+                  {% if r.reminder.replied %}
+                    <form method="post" action="/admin/payments/reminder/{{ r.id }}">
+                      <input type="hidden" name="action" value="unreplied">
+                      <button type="submit" class="btn btn-small btn-ghost">Не ответил</button>
+                    </form>
+                  {% elif r.reminder.sent_count and not r.due %}
+                    <form method="post" action="/admin/payments/reminder/{{ r.id }}">
+                      <input type="hidden" name="action" value="replied">
+                      <button type="submit" class="btn btn-small">Ответил</button>
+                    </form>
+                  {% endif %}
+                  {% if r.reminder.sent_count %}
+                    <form method="post" action="/admin/payments/reminder/{{ r.id }}">
+                      <input type="hidden" name="action" value="undo_sent">
+                      <button type="submit" class="btn btn-small btn-ghost">Снять отправку</button>
                     </form>
                   {% endif %}
                 </div>

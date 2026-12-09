@@ -2886,6 +2886,22 @@ tr[hidden] { display: none; }
 
 .pay-due-when { margin: 0; }
 .pay-due-when strong { display: block; color: var(--amber); }
+.pay-due-when .muted { display: block; }
+
+/* Текст напоминания - под строкой во всю ширину, свёрнут: раскрывают,
+   чтобы прочитать перед отправкой. Переносы строк как в WhatsApp. */
+.pay-due-text { grid-column: 1 / -1; order: 1; }
+.pay-due-text summary { cursor: pointer; color: var(--accent); font-size: var(--step--1); }
+.pay-due-text pre {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  white-space: pre-wrap;
+  font-family: var(--font-text);
+  font-size: var(--step--1);
+  background: var(--surface);
+  border: 1px solid var(--warm-line);
+  border-radius: var(--r-control);
+}
 
 @media (max-width: 760px) {
   .pay-due-item { grid-template-columns: minmax(0, 1fr); }
