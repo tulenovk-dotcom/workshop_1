@@ -63,6 +63,10 @@ CREATE TABLE IF NOT EXISTS providers (
     -- перестало совпадать с promo_until, и напоминание вернётся само.
     promo_notified_for TEXT NOT NULL DEFAULT '',
     promo_notified_at TEXT NOT NULL DEFAULT '',
+    -- О каком сроке человек ответил на напоминание и когда. Ответил -
+    -- повторы о продлении прекращаются (app/renewal.py).
+    promo_replied_for TEXT NOT NULL DEFAULT '',
+    promo_replied_at TEXT NOT NULL DEFAULT '',
     lat REAL,
     lng REAL,
     created_at TEXT NOT NULL,
@@ -273,6 +277,20 @@ CREATE TABLE IF NOT EXISTS promo_payments (
 -- О людях здесь не хранится ничего - только числа, поэтому срока хранения
 -- у таблицы нет. Показы роботам не считаются: робот ничего не покупает, и
 -- центру незачем платить за то, что его карточку «видел» поисковик.
+-- Напоминания о продлении: когда и о каком сроке написали. По строке на
+-- сообщение. Срок записан рядом: продлили - у карточки новый срок, и старые
+-- отправки к нему уже не относятся (правила - в app/renewal.py).
+CREATE TABLE IF NOT EXISTS promo_reminders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    provider_id INTEGER NOT NULL REFERENCES providers(id) ON DELETE CASCADE,
+    promo_until TEXT NOT NULL,
+    -- 'first' - первое сообщение с аналитикой, 'repeat' - повтор.
+    kind TEXT NOT NULL DEFAULT 'first',
+    -- 'manual' - отправил администратор по ссылке, 'api' - ушло само.
+    channel TEXT NOT NULL DEFAULT 'manual',
+    sent_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS promo_views (
     day TEXT NOT NULL,
     provider_id INTEGER NOT NULL REFERENCES providers(id) ON DELETE CASCADE,
@@ -328,6 +346,7 @@ CREATE INDEX IF NOT EXISTS idx_clicks_time ON contact_clicks(created_at, is_bot)
 CREATE INDEX IF NOT EXISTS idx_ad_clicks_time ON ad_clicks(ad, created_at, is_bot);
 CREATE INDEX IF NOT EXISTS idx_promo_payments_provider ON promo_payments(provider_id, paid_on);
 CREATE INDEX IF NOT EXISTS idx_promo_payments_day ON promo_payments(paid_on);
+CREATE INDEX IF NOT EXISTS idx_promo_reminders_provider ON promo_reminders(provider_id, promo_until);
 CREATE INDEX IF NOT EXISTS idx_promo_views_provider ON promo_views(provider_id, day);
 CREATE INDEX IF NOT EXISTS idx_card_views_provider ON card_views_daily(provider_id, day);
 """
@@ -495,7 +514,8 @@ def migrate_provider_columns(conn: sqlite3.Connection) -> None:
         )
     # Отметка «предупредил о продлении». Пустая у существующих записей:
     # значит, о сроке ещё не говорили, и напоминание покажется.
-    for name in ("promo_notified_for", "promo_notified_at"):
+    for name in ("promo_notified_for", "promo_notified_at",
+                 "promo_replied_for", "promo_replied_at"):
         if name not in columns:
             conn.execute(
                 f"ALTER TABLE providers ADD COLUMN {name} TEXT NOT NULL DEFAULT ''"
