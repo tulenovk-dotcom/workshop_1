@@ -23,6 +23,7 @@ from datetime import date
 from urllib.parse import quote
 
 from . import payments
+from .timeutil import local_date
 from .reference import PROMO_PLANS
 
 # Через сколько дней повторять, если человек молчит.
@@ -89,6 +90,40 @@ def next_date(until, sent_on, replied, today=None):
     if (day - end).days > STOP_AFTER_END_DAYS:
         return None
     return day
+
+
+# --- Состояние карточки -----------------------------------------------------
+
+
+def state(row, sent_at, today=None):
+    """Где карточка в цепочке напоминаний о продлении.
+
+    `sent_at` - времена отправок о нынешнем сроке. Если их нет, но стоит
+    прежняя отметка «предупредил» об этом же сроке (её ставили руками до
+    появления напоминаний), она засчитывается как первое сообщение: иначе
+    тем, кому уже написали, агент написал бы «первое» ещё раз.
+    """
+    today = today or payments.today_local()
+    until = (row["promo_until"] or "").strip()
+    sent = [local_day(value) for value in sent_at]
+    notified_for = (row["promo_notified_for"] or "").strip()
+    if not sent and until and notified_for == until and row["promo_notified_at"]:
+        sent = [local_day(row["promo_notified_at"])]
+    replied = bool(until) and (row["promo_replied_for"] or "").strip() == until
+    step = next_step(until, sent, replied, today)
+    next_on = None if step else next_date(until, sent, replied, today)
+    return {
+        "step": step,
+        "sent_count": len(sent),
+        "last_sent": sent[-1].isoformat() if sent else "",
+        "next_on": next_on.isoformat() if next_on else "",
+        "replied": replied,
+    }
+
+
+def local_day(value):
+    """Дата события по Казахстану: в базе время по Гринвичу."""
+    return payments.parse_day(local_date(value)) or payments.parse_day((value or "")[:10])
 
 
 # --- Тексты ------------------------------------------------------------------
@@ -202,11 +237,17 @@ def message(step, name, until, stats, sent_count, today=None, days=30):
     return repeat_text(name, until, stats, max(1, sent_count), today, days)
 
 
-def wa_url(number, text):
-    """Ссылка wa.me с готовым текстом. Пусто, если номера нет."""
+def wa_digits(number):
+    """Номер WhatsApp только цифрами, 8 в начале заменена на 7."""
     digits = "".join(ch for ch in (number or "") if ch.isdigit())
-    if not digits:
-        return ""
     if len(digits) == 11 and digits.startswith("8"):
         digits = "7" + digits[1:]
+    return digits
+
+
+def wa_url(number, text):
+    """Ссылка wa.me с готовым текстом. Пусто, если номера нет."""
+    digits = wa_digits(number)
+    if not digits:
+        return ""
     return "https://wa.me/%s?text=%s" % (digits, quote(text, safe=""))

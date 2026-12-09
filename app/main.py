@@ -2555,33 +2555,8 @@ MONTHS_IN = ("январе", "феврале", "марте", "апреле", "м
 
 
 def reminder_state(row, sent_at, today) -> dict:
-    """Где карточка в цепочке напоминаний о продлении (app/renewal.py).
-
-    `sent_at` - времена отправок о нынешнем сроке. Если их нет, но стоит
-    прежняя отметка «предупредил» об этом же сроке (её ставили руками до
-    появления напоминаний), она засчитывается как первое сообщение: иначе
-    тем, кому уже написали, агент написал бы «первое» ещё раз.
-    """
-    until = (row["promo_until"] or "").strip()
-    sent = [local_day(value) for value in sent_at]
-    notified_for = (row["promo_notified_for"] or "").strip()
-    if not sent and until and notified_for == until and row["promo_notified_at"]:
-        sent = [local_day(row["promo_notified_at"])]
-    replied = bool(until) and (row["promo_replied_for"] or "").strip() == until
-    step = renewal.next_step(until, sent, replied, today)
-    next_on = None if step else renewal.next_date(until, sent, replied, today)
-    return {
-        "step": step,
-        "sent_count": len(sent),
-        "last_sent": sent[-1].isoformat() if sent else "",
-        "next_on": next_on.isoformat() if next_on else "",
-        "replied": replied,
-    }
-
-
-def local_day(value: str):
-    """Дата события по Казахстану: в базе время по Гринвичу."""
-    return payments.parse_day(local_date(value)) or payments.parse_day((value or "")[:10])
+    """Где карточка в цепочке напоминаний о продлении - см. renewal.state."""
+    return renewal.state(row, sent_at, today)
 
 
 def promo_row(row, today, sent_at=()) -> dict:
