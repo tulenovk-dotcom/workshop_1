@@ -3034,6 +3034,10 @@ tr[hidden] { display: none; }
   .pc-nowrap { white-space: nowrap; }
   .pc-media .rating { grid-column: 3; grid-row: 1; align-self: start; margin-top: 3px; font-size: 0.9rem; }
   .pc-media .rating-empty { grid-column: 2 / -1; grid-row: 3; margin-top: 0; font-size: 0.85rem; text-align: left; }
+  /* Короткое описание в списке на телефоне скрыто: две обрезанные строки
+     удлиняли карточку и ничего не решали. Полный текст - на странице
+     карточки, на компьютере описание в списке остаётся. */
+  .pc-main > .pc-description { display: none; }
   .pc-main > .badges { margin-top: 8px; gap: 5px; }
   .pc-main .badges .badge { padding: 3px 9px; }
   .pc-side { margin-top: 7px; padding-top: 12px; gap: 10px 12px; }
@@ -3064,6 +3068,10 @@ tr[hidden] { display: none; }
   /* Плашка помощника ниже ростом и ближе к соседям сверху и снизу. */
   .home-top { gap: 12px; }
   .helper-link { padding: 10px 16px; line-height: 1.35; }
+  /* Заголовок списка ближе к фильтрам над ним и к меткам под ним:
+     на компьютере 40 и 24 px, на телефоне это пустая полоса. */
+  .results-title { margin-top: 20px; }
+  .legend { margin-top: 12px; }
   /* Над содержимым страницы отступ меньше: на телефоне каждый лишний
      десяток пикселей сверху - это строка, которую не видно без прокрутки. */
   main.container { padding-top: 14px; }
