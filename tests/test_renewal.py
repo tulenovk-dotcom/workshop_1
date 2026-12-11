@@ -71,7 +71,22 @@ class Тексты(unittest.TestCase):
         text = renewal.first_text(
             "Сенім", "2026-12-15", dict(ЧИСЛА, clicks=1, clicks_usual="2"), СЕГОДНЯ
         )
-        self.assertIn("нажатий «Связаться»: 1\n", text)
+        self.assertIn("1 раз родители нажали «Связаться», чтобы написать или позвонить вам.\n", text)
+
+    def test_маленькую_разницу_не_пишем(self):
+        # 13 против 10 и 8 против 6 - меньше чем в 1,5 раза, сравнения нет.
+        text = renewal.first_text(
+            "Сенім", "2026-12-15",
+            dict(ЧИСЛА, opens=13, opens_usual="10", clicks=8, clicks_usual="6"), СЕГОДНЯ,
+        )
+        self.assertNotIn("обычно", text)
+        self.assertIn("13 раз родители открыли", text)
+
+    def test_большую_разницу_пишем(self):
+        text = renewal.first_text(
+            "Сенім", "2026-12-15", dict(ЧИСЛА, clicks=9, clicks_usual="6"), СЕГОДНЯ
+        )
+        self.assertIn("«Связаться», чтобы написать или позвонить вам. У карточек без продвижения обычно 6.", text)
 
     def test_повторы_разные(self):
         one = renewal.repeat_text("Сенім", "2026-12-15", ЧИСЛА, 1, СЕГОДНЯ)
