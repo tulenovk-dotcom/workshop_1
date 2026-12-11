@@ -116,20 +116,32 @@ def _status(until, left):
     return "закончилось %s, и карточка вернулась в обычный список" % shown
 
 
-def _compare(value, usual):
-    """«12 (у карточки без продвижения обычно 3)».
+# Во сколько раз число должно быть больше обычного, чтобы сравнение
+# попало в текст. Решено владельцем 11.12.2026: «13, обычно 10» клиент
+# читает как «продвижение почти ничего не даёт», такое не пишем.
+COMPARE_MIN_RATIO = 1.5
 
-    Сравнение пишется, только когда продвижение заметно лучше обычного:
-    «0, обычно 0» или «2, обычно 3» ничего не продают, человек увидит
-    просто число.
-    """
+
+def _big_difference(value, usual):
     try:
         usual_number = float(usual)
     except (TypeError, ValueError):
-        usual_number = None
-    if usual_number is None or float(value or 0) <= usual_number:
-        return str(value)
-    return "%s (у карточки без продвижения обычно %s)" % (value, usual)
+        return False
+    value = float(value or 0)
+    if usual_number <= 0:
+        return False
+    return value >= usual_number * COMPARE_MIN_RATIO
+
+
+def _compare(value, usual):
+    """« У карточек без продвижения обычно 3.» или пусто.
+
+    Сравнение пишется, только когда продвижение заметно лучше обычного
+    (в COMPARE_MIN_RATIO раз и больше). Иначе человек видит просто число.
+    """
+    if not _big_difference(value, usual):
+        return ""
+    return " У карточек без продвижения обычно %s." % usual
 
 
 def _has_numbers(stats):
@@ -150,12 +162,14 @@ def first_text(name, until, stats, today=None, days=30):
     ]
     if _has_numbers(stats):
         lines += [
-            "Что оно дало за последние %d дней:" % days,
-            "- показов наверху каталога: %s" % stats.get("shows", 0),
-            "- открытий карточки: %s"
-            % _compare(stats.get("opens", 0), stats.get("opens_usual")),
-            "- нажатий «Связаться»: %s"
-            % _compare(stats.get("clicks", 0), stats.get("clicks_usual")),
+            "За последние %d дней:" % days,
+            "- %s раз ваша карточка стояла в блоке наверху каталога вашего"
+            " города. Там показываются только карточки с продвижением."
+            % stats.get("shows", 0),
+            "- %s раз родители открыли вашу карточку.%s"
+            % (stats.get("opens", 0), _compare(stats.get("opens", 0), stats.get("opens_usual"))),
+            "- %s раз родители нажали «Связаться», чтобы написать или позвонить вам.%s"
+            % (stats.get("clicks", 0), _compare(stats.get("clicks", 0), stats.get("clicks_usual"))),
             "",
         ]
     else:
