@@ -3270,6 +3270,11 @@ async def admin_provider_create(request: Request):
         if application_id is not None and crud.get_application(conn, application_id):
             crud.link_application_to_provider(conn, application_id, provider_id)
             crud.move_application_documents(conn, application_id, provider_id)
+            # Галочки «Проверен» у документов из заявки.
+            for value in form.getlist("verify_doc"):
+                doc_id = parse_int(str(value))
+                if doc_id is not None:
+                    crud.mark_document_checked(conn, doc_id, provider_id)
             back = f"/admin/applications/{application_id}?saved=1"
             if paid_plan:
                 payment_id, _ = record_promo_payment(

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui %}
+{% from "admin/_doc_preview.html" import doc_preview %}
 
 {% block title %}{{ title }}{% endblock %}
 
@@ -309,16 +310,22 @@
         PNG, WebP) или PDF до 8 МБ. Карточка не сохранена.</p>
     {% endif %}
     {% if app_documents %}
-      <p class="hint">Из заявки придут в карточку сами, со статусом «На проверке»:</p>
-      <ul class="docs-list">
+      <p class="hint">Документы из заявки перейдут в карточку. Поставьте галочку
+        у тех, что проверили, - карточка получит значок «Документы проверены».
+        Не проверили - оставьте пустым, значка не будет.</p>
+      <div class="doc-previews">
         {% for d in app_documents %}
-          <li><a href="/admin/documents/{{ d.id }}/file" target="_blank" rel="noopener">{{ d.original_name or ('Документ ' ~ loop.index) }}</a></li>
+          <div class="doc-pick">
+            {{ doc_preview(d) }}
+            <label class="checkbox"><input type="checkbox" name="verify_doc" value="{{ d.id }}"> Проверен</label>
+          </div>
         {% endfor %}
-      </ul>
+      </div>
+    {% elif from_application %}
+      <p class="hint">К заявке документы не приложены. Карточка создастся без значка.</p>
     {% endif %}
-    <p class="hint">Можно добавить документ сразу. На сайте видно только значок
-      «Документы проверены», если статус «Проверен». Тип, год и статус
-      документов из заявки проставьте после сохранения, в блоке «Документы».</p>
+    <details class="doc-manual">
+      <summary>Добавить документ вручную (например, прислали в WhatsApp)</summary>
     <div class="admin-form doc-card">
       <div class="field">
         <label for="doc_kind">Тип</label>
@@ -363,6 +370,7 @@
         <p class="hint">Фото или PDF до 8 МБ. Можно без файла.</p>
       </div>
     </div>
+    </details>
   </fieldset>
   {% endif %}
 
@@ -378,9 +386,9 @@
 {% set back = '/admin/providers/' ~ provider.id ~ '/edit' %}
 <section class="docs-admin" id="documents">
   <h2>Документы</h2>
-  <p class="hint">На сайте видно только значок «Документы проверены», если хоть
-    один документ отмечен «Проверен» и не истёк. Названия и файлы людям не
-    показываются. Специальность в карточке пишите по диплому.</p>
+  <p class="hint">Достаточно поставить статус «Проверен» - карточка получит
+    значок «Документы проверены». Остальное заполнять не обязательно. Файлы
+    и названия людям не показываются.</p>
 
   {% if doc_error %}
     <p class="notice notice-warn">Файл не принят: нужно фото (JPEG, PNG, WebP)
@@ -389,57 +397,56 @@
 
   {% for d in documents %}
     {% set expired = d.valid_until and d.valid_until < today_iso %}
-    <form class="admin-form doc-card card" method="post" action="/admin/documents/{{ d.id }}">
+    <form class="doc-card card" method="post" action="/admin/documents/{{ d.id }}">
       <input type="hidden" name="next" value="{{ back }}">
-      <div class="field">
-        <label>Тип</label>
-        <select name="kind">
-          {% for code, label in DOCUMENT_KINDS.items() %}
-            <option value="{{ code }}" {% if d.kind == code %}selected{% endif %}>{{ label }}</option>
-          {% endfor %}
-        </select>
+      <div class="doc-card-main">
+        {{ doc_preview(d) }}
+        <div class="field">
+          <label>Статус</label>
+          <select name="status">
+            {% for code, label in DOCUMENT_STATUSES.items() %}
+              <option value="{{ code }}" {% if d.status == code %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+          {% if expired %}<p class="hint"><span class="doc-status-pending">Срок истёк, значок не даёт.</span></p>{% endif %}
+        </div>
       </div>
-      <div class="field">
-        <label>Название, специальность</label>
-        <input type="text" name="title" maxlength="200" value="{{ d.title }}" placeholder="Логопедия">
-      </div>
-      <div class="field">
-        <label>Кто выдал</label>
-        <input type="text" name="issuer" maxlength="200" value="{{ d.issuer }}" placeholder="КазНПУ им. Абая">
-      </div>
-      <div class="field">
-        <label>Год</label>
-        <input type="text" name="year" inputmode="numeric" maxlength="4" value="{{ d.year }}">
-      </div>
-      <div class="field">
-        <label>Номер</label>
-        <input type="text" name="number" maxlength="80" value="{{ d.number }}">
-      </div>
-      <div class="field">
-        <label>Действует до</label>
-        <input type="date" name="valid_until" value="{{ d.valid_until }}">
-        <p class="hint">{% if expired %}<span class="doc-status-pending">Срок истёк, значок не даёт.</span>{% else %}Пусто - бессрочно.{% endif %}</p>
-      </div>
-      <div class="field">
-        <label>Статус</label>
-        <select name="status">
-          {% for code, label in DOCUMENT_STATUSES.items() %}
-            <option value="{{ code }}" {% if d.status == code %}selected{% endif %}>{{ label }}</option>
-          {% endfor %}
-        </select>
-        <p class="hint"><span class="doc-status-{{ d.status }}">Сейчас: {{ DOCUMENT_STATUSES.get(d.status, d.status) }}</span></p>
-      </div>
-      <div class="field">
-        <label>Файл</label>
-        {% if d.file_name %}
-          <a href="/admin/documents/{{ d.id }}/file" target="_blank" rel="noopener">Открыть файл</a>
-          {% if d.original_name %}<p class="hint">{{ d.original_name }}</p>{% endif %}
-        {% else %}
-          <p class="hint">Без файла</p>
-        {% endif %}
-      </div>
+      <details class="doc-more">
+        <summary>Тип, название, год, срок - по желанию</summary>
+        <div class="admin-form">
+          <div class="field">
+            <label>Тип</label>
+            <select name="kind">
+              {% for code, label in DOCUMENT_KINDS.items() %}
+                <option value="{{ code }}" {% if d.kind == code %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label>Название, специальность</label>
+            <input type="text" name="title" maxlength="200" value="{{ d.title }}" placeholder="Логопедия">
+          </div>
+          <div class="field">
+            <label>Кто выдал</label>
+            <input type="text" name="issuer" maxlength="200" value="{{ d.issuer }}" placeholder="КазНПУ им. Абая">
+          </div>
+          <div class="field">
+            <label>Год</label>
+            <input type="text" name="year" inputmode="numeric" maxlength="4" value="{{ d.year }}">
+          </div>
+          <div class="field">
+            <label>Номер</label>
+            <input type="text" name="number" maxlength="80" value="{{ d.number }}">
+          </div>
+          <div class="field">
+            <label>Действует до</label>
+            <input type="date" name="valid_until" value="{{ d.valid_until }}">
+            <p class="hint">Пусто - бессрочно.</p>
+          </div>
+        </div>
+      </details>
       <div class="filter-actions doc-row-actions">
-        <button type="submit" class="btn btn-primary btn-small">Сохранить документ</button>
+        <button type="submit" class="btn btn-primary btn-small">Сохранить</button>
         <button type="submit" class="btn btn-danger btn-small"
                 formaction="/admin/documents/{{ d.id }}/delete">Удалить</button>
       </div>
@@ -448,7 +455,8 @@
     <p class="empty">Документов пока нет.</p>
   {% endfor %}
 
-  <h3>Добавить документ</h3>
+  <details class="doc-manual">
+  <summary>Добавить документ (например, прислали в WhatsApp)</summary>
   <form class="admin-form doc-card card" method="post" action="/admin/providers/{{ provider.id }}/documents"
         enctype="multipart/form-data">
     <div class="field">
@@ -497,6 +505,7 @@
       <button type="submit" class="btn btn-primary btn-small">Добавить документ</button>
     </div>
   </form>
+  </details>
 </section>
 {% endif %}
 <script src="{{ static_url('admin-geocode.js') }}" defer></script>

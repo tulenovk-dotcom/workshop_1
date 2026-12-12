@@ -2048,6 +2048,42 @@ input:focus, select:focus, textarea:focus {
 .doc-status-checked { color: var(--green); font-weight: var(--w-semibold); }
 .doc-status-pending { color: var(--amber); font-weight: var(--w-semibold); }
 .doc-row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.doc-previews { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0; }
+.doc-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 150px;
+  text-decoration: none;
+  color: var(--text);
+  font-size: 0.82rem;
+}
+.doc-preview img,
+.doc-preview-pdf {
+  width: 150px;
+  height: 110px;
+  border-radius: var(--r-control);
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  object-fit: cover;
+}
+.doc-preview-pdf {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: var(--w-bold);
+  color: var(--red);
+}
+.doc-preview-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-pick { display: flex; flex-direction: column; gap: 6px; }
+.doc-card { display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px; }
+.doc-card-main { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.doc-card-main .field { min-width: 180px; }
+.doc-more summary, .doc-manual summary { cursor: pointer; color: var(--accent); font-weight: var(--w-semibold); }
+.doc-more .admin-form { margin-top: 10px; }
+.doc-manual { margin-top: 14px; }
+.doc-manual .doc-card { margin-top: 10px; }
+.docs-app-title { margin: 18px 0 4px; }
 
 /* Ключ к меткам стоит до списка, который он объясняет: без него
    цветные плашки в карточках — просто украшение. */

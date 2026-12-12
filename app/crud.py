@@ -1856,3 +1856,14 @@ def drop_orphan_documents(conn: sqlite3.Connection) -> list[str]:
         "DELETE FROM documents WHERE provider_id IS NULL AND application_id IS NULL"
     )
     return [row["file_name"] for row in rows if row["file_name"]]
+
+
+def mark_document_checked(
+    conn: sqlite3.Connection, document_id: int, provider_id: int
+) -> None:
+    """Отметить документ карточки проверенным (галочка при создании)."""
+    conn.execute(
+        "UPDATE documents SET status = 'checked', updated_at = ?"
+        " WHERE id = ? AND provider_id = ?",
+        (now_iso(), document_id, provider_id),
+    )

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% from "admin/_doc_preview.html" import doc_preview %}
 
 {% block title %}Заявка № {{ application.id }} - админка{% endblock %}
 
@@ -54,6 +55,19 @@
     </div>
   </div>
 
+  <h3 class="docs-app-title">Документы</h3>
+  {% if documents %}
+    <div class="doc-previews">
+      {% for d in documents %}{{ doc_preview(d) }}{% endfor %}
+    </div>
+    <p class="hint">Отметить «Проверен» можно при создании карточки: у каждого
+      документа там одна галочка. На сайте видно только значок, сами файлы
+      закрытые.</p>
+  {% else %}
+    <p class="hint">Документы не приложены. Карточку можно создать и без них,
+      значка тогда не будет.</p>
+  {% endif %}
+
   <dl class="info-grid">
     {% if application.provider_type %}
       <div><dt>Где заниматься</dt>
@@ -104,19 +118,6 @@
   {% if application.comment %}
     <h2>Комментарий заявителя</h2>
     <p class="provider-description">{{ application.comment }}</p>
-  {% endif %}
-
-  {% if documents %}
-    <h2>Документы заявителя</h2>
-    <ul class="docs-list">
-      {% for d in documents %}
-        <li><a href="/admin/documents/{{ d.id }}/file" target="_blank" rel="noopener">{{ d.original_name or ('Документ ' ~ loop.index) }}</a>
-          {% if d.provider_id %}<span class="hint">- перешёл в карточку</span>{% endif %}</li>
-      {% endfor %}
-    </ul>
-    <p class="hint">Файлы закрытые, на сайте не публикуются. При создании карточки
-      по заявке документы перейдут в неё со статусом «На проверке»: тип, год и
-      статус проставьте в карточке, в блоке «Документы».</p>
   {% endif %}
 
   <h2>Обработка</h2>
