@@ -617,6 +617,15 @@ def anonymize_personal_data(
             " updated_at = ? WHERE id = ? AND anonymized_at IS NULL",
             (ANONYMIZED, ANONYMIZED, now, now, record_id),
         ).rowcount
+        # Документы заявки, не перешедшие к карточке, отвязываются: без
+        # заявки и карточки их удаляет вместе с файлами запуск сайта
+        # (crud.drop_orphan_documents) - и при обезличивании по сроку тоже.
+        if changed:
+            conn.execute(
+                "UPDATE documents SET application_id = NULL"
+                " WHERE application_id = ? AND provider_id IS NULL",
+                (record_id,),
+            )
     else:
         changed = conn.execute(
             "UPDATE reviews SET author_name = ?, text = ?, status = 'rejected',"
