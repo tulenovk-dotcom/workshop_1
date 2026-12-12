@@ -31,7 +31,11 @@ RATING_COLUMNS = """
     (SELECT ROUND(AVG(r.rating), 1) FROM reviews r
        WHERE r.provider_id = p.id AND r.status = 'published') AS rating_avg,
     (SELECT COUNT(*) FROM reviews r
-       WHERE r.provider_id = p.id AND r.status = 'published') AS reviews_count
+       WHERE r.provider_id = p.id AND r.status = 'published') AS reviews_count,
+    EXISTS (SELECT 1 FROM documents d
+       WHERE d.provider_id = p.id AND d.status = 'checked'
+         AND (d.valid_until = '' OR d.valid_until >= date('now', '+5 hours'))
+    ) AS docs_verified
 """
 
 
@@ -211,10 +215,15 @@ def search_providers(conn: sqlite3.Connection, f: dict) -> list[sqlite3.Row]:
     # по возрастанию закреплённые оказываются сверху.
     if f.get("city"):
         sql.append(
-            "ORDER BY p.is_pinned = 0, rating_avg IS NULL, rating_avg DESC, p.name"
+            "ORDER BY p.is_pinned = 0, docs_verified DESC, rating_avg IS NULL, rating_avg DESC, p.name"
         )
     else:
-        sql.append("ORDER BY rating_avg IS NULL, rating_avg DESC, p.name")
+        # Карточки с проверенными документами - выше остальных бесплатных.
+        # Платное продвижение показывается отдельным блоком над списком,
+        # так что его этот порядок не задевает.
+        sql.append(
+            "ORDER BY docs_verified DESC, rating_avg IS NULL, rating_avg DESC, p.name"
+        )
     return conn.execute(" ".join(sql), params).fetchall()
 
 
@@ -1736,3 +1745,114 @@ def promo_terms(conn: sqlite3.Connection) -> list[sqlite3.Row]:
         " promo_replied_for FROM providers"
         " WHERE TRIM(promo_until) <> ''"
     ).fetchall()
+
+
+# --- Документы (диплом, сертификат, лицензия) ---------------------------------
+
+DOCUMENT_FIELDS = ("kind", "title", "issuer", "year", "number", "valid_until", "status")
+
+
+def list_documents(conn: sqlite3.Connection, provider_id: int) -> list[sqlite3.Row]:
+    return conn.execute(
+        "SELECT * FROM documents WHERE provider_id = ? ORDER BY id", (provider_id,)
+    ).fetchall()
+
+
+def list_application_documents(
+    conn: sqlite3.Connection, application_id: int
+) -> list[sqlite3.Row]:
+    return conn.execute(
+        "SELECT * FROM documents WHERE application_id = ? ORDER BY id",
+        (application_id,),
+    ).fetchall()
+
+
+def get_document(conn: sqlite3.Connection, document_id: int) -> sqlite3.Row | None:
+    return conn.execute(
+        "SELECT * FROM documents WHERE id = ?", (document_id,)
+    ).fetchone()
+
+
+def create_document(conn: sqlite3.Connection, data: dict) -> int:
+    now = now_iso()
+    row = {name: data.get(name, "") for name in DOCUMENT_FIELDS}
+    row["kind"] = row["kind"] or "other"
+    row["status"] = row["status"] or "pending"
+    cur = conn.execute(
+        "INSERT INTO documents (provider_id, application_id, kind, title, issuer,"
+        " year, number, valid_until, status, file_name, original_name,"
+        " created_at, updated_at) VALUES (:provider_id, :application_id, :kind,"
+        " :title, :issuer, :year, :number, :valid_until, :status, :file_name,"
+        " :original_name, :now, :now)",
+        {
+            **row,
+            "provider_id": data.get("provider_id"),
+            "application_id": data.get("application_id"),
+            "file_name": data.get("file_name", ""),
+            "original_name": data.get("original_name", ""),
+            "now": now,
+        },
+    )
+    return cur.lastrowid
+
+
+def update_document(conn: sqlite3.Connection, document_id: int, data: dict) -> None:
+    sets = ", ".join(f"{name} = :{name}" for name in DOCUMENT_FIELDS)
+    conn.execute(
+        f"UPDATE documents SET {sets}, updated_at = :now WHERE id = :id",
+        {**{name: data.get(name, "") for name in DOCUMENT_FIELDS},
+         "now": now_iso(), "id": document_id},
+    )
+
+
+def delete_document(conn: sqlite3.Connection, document_id: int) -> None:
+    conn.execute("DELETE FROM documents WHERE id = ?", (document_id,))
+
+
+def move_application_documents(
+    conn: sqlite3.Connection, application_id: int, provider_id: int
+) -> None:
+    """Документы из заявки переходят к созданной по ней карточке."""
+    conn.execute(
+        "UPDATE documents SET provider_id = ?, updated_at = ?"
+        " WHERE application_id = ? AND provider_id IS NULL",
+        (provider_id, now_iso(), application_id),
+    )
+
+
+def drop_unlinked_application_documents(
+    conn: sqlite3.Connection, application_id: int
+) -> list[str]:
+    """Удалить документы заявки, которые не перешли к карточке.
+    Возвращает имена файлов, которые теперь надо стереть с диска."""
+    rows = conn.execute(
+        "SELECT id, file_name FROM documents"
+        " WHERE application_id = ? AND provider_id IS NULL",
+        (application_id,),
+    ).fetchall()
+    conn.execute(
+        "DELETE FROM documents WHERE application_id = ? AND provider_id IS NULL",
+        (application_id,),
+    )
+    return [row["file_name"] for row in rows if row["file_name"]]
+
+
+def provider_document_files(conn: sqlite3.Connection, provider_id: int) -> list[str]:
+    rows = conn.execute(
+        "SELECT file_name FROM documents WHERE provider_id = ? AND file_name <> ''",
+        (provider_id,),
+    ).fetchall()
+    return [row["file_name"] for row in rows]
+
+
+def drop_orphan_documents(conn: sqlite3.Connection) -> list[str]:
+    """Документы без карточки и без заявки (заявку удалили по сроку
+    хранения). Удаляются; возвращаются имена файлов для стирания."""
+    rows = conn.execute(
+        "SELECT file_name FROM documents"
+        " WHERE provider_id IS NULL AND application_id IS NULL"
+    ).fetchall()
+    conn.execute(
+        "DELETE FROM documents WHERE provider_id IS NULL AND application_id IS NULL"
+    )
+    return [row["file_name"] for row in rows if row["file_name"]]

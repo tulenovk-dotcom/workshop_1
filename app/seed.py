@@ -45,6 +45,14 @@ PROMO_DEMO = {
     8: (150, "12m", 9000),
 }
 
+# Демо-документы: (id карточки, тип, название, кто выдал, год, статус).
+# id - порядковый номер в TEST_PROVIDERS плюс один (база на стенде новая).
+TEST_DOCUMENTS = [
+    (8, "diploma", "Специальная педагогика: Логопедия", "КазНПУ им. Абая (демо)", "2019", "checked"),
+    (12, "license", "Образовательная деятельность", "Управление образования (демо)", "2023", "checked"),
+    (10, "diploma", "Дефектология", "ЕНУ им. Гумилёва (демо)", "2021", "pending"),
+]
+
 TEST_PROVIDERS = [
     {
         "provider_type": "center",
@@ -517,3 +525,16 @@ def seed_if_empty(with_demo: bool = False) -> None:
             )
             if status != "pending":
                 crud.set_review_status(conn, review_id, status)
+
+        # Документы для значка «Документы проверены»: две карточки без
+        # продвижения с проверенными документами и одна «на проверке»
+        # (значка нет). Файлов у демо-документов нет.
+        for provider_id, kind, title, issuer, year, status in TEST_DOCUMENTS:
+            crud.create_document(conn, {
+                "provider_id": provider_id,
+                "kind": kind,
+                "title": title,
+                "issuer": issuer,
+                "year": year,
+                "status": status,
+            })

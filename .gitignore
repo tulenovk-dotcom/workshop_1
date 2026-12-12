@@ -12,3 +12,4 @@ app/static/uploads/
 # python -m app.geo_update, в git не хранится.
 *.mmdb
 .geo-*
+documents/

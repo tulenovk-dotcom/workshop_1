@@ -106,6 +106,19 @@
     <p class="provider-description">{{ application.comment }}</p>
   {% endif %}
 
+  {% if documents %}
+    <h2>Документы заявителя</h2>
+    <ul class="docs-list">
+      {% for d in documents %}
+        <li><a href="/admin/documents/{{ d.id }}/file" target="_blank" rel="noopener">{{ d.original_name or ('Документ ' ~ loop.index) }}</a>
+          {% if d.provider_id %}<span class="hint">- перешёл в карточку</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    <p class="hint">Файлы закрытые, на сайте не публикуются. При создании карточки
+      по заявке документы перейдут в неё со статусом «На проверке»: тип, год и
+      статус проставьте в карточке, в блоке «Документы».</p>
+  {% endif %}
+
   <h2>Обработка</h2>
 
   {% if application.provider_id %}

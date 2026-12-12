@@ -25,6 +25,7 @@ from markupsafe import Markup
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import ads, crud, growth, payments, promo, renewal, geo
+from . import documents as docs
 from .database import DB_PATH, db_session, init_db, read_or_create_secret
 from .notifications import is_configured as telegram_configured, notify_new_application
 from .i18n import (
@@ -60,6 +61,8 @@ from .reference import (
     APPLICATION_STATUSES,
     APPLICATION_STATUSES_MANUAL,
     CITIES,
+    DOCUMENT_KINDS,
+    DOCUMENT_STATUSES,
     CITY_BY_SLUG,
     CITY_NAMES,
     CITY_NAMES_KK,
@@ -663,6 +666,8 @@ templates.env.globals.update(
     APPLICATION_STATUSES=APPLICATION_STATUSES,
     APPLICATION_STATUSES_MANUAL=APPLICATION_STATUSES_MANUAL,
     ORGANIZATION_TYPES=ORGANIZATION_TYPES,
+    DOCUMENT_KINDS=DOCUMENT_KINDS,
+    DOCUMENT_STATUSES=DOCUMENT_STATUSES,
     REQUEST_STATUSES=REQUEST_STATUSES,
     REQUEST_KINDS=REQUEST_KINDS,
     REQUEST_ANSWER_DAYS=REQUEST_ANSWER_DAYS,
@@ -686,6 +691,9 @@ def on_startup() -> None:
     # проекте нет, а сервис на хостинге и так перезапускается регулярно.
     with db_session() as conn:
         cleaned = crud.cleanup_personal_data(conn)
+        # Документы заявок, которые удалили по сроку хранения и которые
+        # так и не перешли к карточке: файлы с ФИО и номерами не держим.
+        docs.remove_document_files(crud.drop_orphan_documents(conn))
         # Свод открытий считается до чистки: журнал сейчас поредеет, а свод
         # должен успеть забрать из него завершённые дни.
         rolled = crud.rollup_card_views(conn)
@@ -1821,7 +1829,7 @@ async def application_create(request: Request):
     form = {
         key: str(value)
         for key, value in raw.items()
-        if key not in ("methods", "logo")
+        if key not in ("methods", "logo", "documents")
     }
     form["methods"] = raw.getlist("methods")
     ip_hash = request_ip_hash(request)
@@ -1836,12 +1844,23 @@ async def application_create(request: Request):
     # приняли: иначе каждая неудачная отправка оставляла бы мусорный файл.
     image = await read_image(upload)
 
+    # Документы (диплом, сертификат) - по желанию. Проверяем все сразу,
+    # а записываем, как и фото, только если заявку приняли.
+    sent_docs = [item for item in raw.getlist("documents") if docs.is_sent(item)]
+    doc_files = [await docs.read_document(item) for item in sent_docs]
+
     with db_session() as conn:
         known_codes = {row["code"] for row in offered_methods(crud.list_methods(conn))}
         data, errors = clean_application(form, known_codes)
         if sent_file and image is None:
             errors.append(
                 "Фото не принято: нужен PNG, JPEG, WebP или GIF размером до 2 МБ."
+            )
+        if len(sent_docs) > docs.MAX_DOCUMENTS_PER_APPLICATION:
+            errors.append("Документов можно приложить не больше пяти.")
+        elif any(item is None for item in doc_files):
+            errors.append(
+                "Документ не принят: нужно фото (JPEG, PNG) или PDF размером до 8 МБ."
             )
         if not errors and (
             crud.applications_from_ip_last_hour(conn, ip_hash)
@@ -1874,6 +1893,12 @@ async def application_create(request: Request):
         data["promo_term"] = term if wants_promo and term in PROMO_PLAN_CODES else ""
         application_id = crud.create_application(conn, data)
         crud.create_consent(conn, consent_data("application", application_id, request))
+        for data_bytes, extension, original in doc_files:
+            crud.create_document(conn, {
+                "application_id": application_id,
+                "file_name": docs.store_document(data_bytes, extension),
+                "original_name": original,
+            })
         application = crud.get_application(conn, application_id)
 
     try:
@@ -3215,6 +3240,7 @@ async def admin_provider_create(request: Request):
                                 manual_start, amount)
         if application_id is not None and crud.get_application(conn, application_id):
             crud.link_application_to_provider(conn, application_id, provider_id)
+            crud.move_application_documents(conn, application_id, provider_id)
             back = f"/admin/applications/{application_id}?saved=1"
             if paid_plan:
                 payment_id, _ = record_promo_payment(
@@ -3231,7 +3257,8 @@ async def admin_provider_create(request: Request):
 
 
 @app.get("/admin/providers/{provider_id}/edit", response_class=HTMLResponse)
-def admin_provider_edit(request: Request, provider_id: int, error_amount: str = ""):
+def admin_provider_edit(request: Request, provider_id: int, error_amount: str = "",
+                        doc_error: str = ""):
     if guard := require_admin(request):
         return guard
     with db_session() as conn:
@@ -3245,6 +3272,9 @@ def admin_provider_edit(request: Request, provider_id: int, error_amount: str = 
             "from_application": None,
             "selected_methods": crud.provider_method_ids(conn, provider_id),
             "error_amount": bool(error_amount),
+            "documents": crud.list_documents(conn, provider_id),
+            "doc_error": doc_error,
+            "today_iso": payments.today_iso(),
             "title": "Редактирование места занятий",
         }
     return render(request, "admin/provider_form.html", context)
@@ -3296,8 +3326,104 @@ def admin_provider_delete(request: Request, provider_id: int):
     if guard := require_admin(request):
         return guard
     with db_session() as conn:
+        files = crud.provider_document_files(conn, provider_id)
         crud.delete_provider(conn, provider_id)
+    docs.remove_document_files(files)
     return RedirectResponse("/admin", status_code=REDIRECT)
+
+
+# --- Документы карточки (диплом, сертификат, лицензия) ----------------------
+
+def document_form_data(form) -> dict:
+    kind = str(form.get("kind", ""))
+    status = str(form.get("status", ""))
+    year = re.sub(r"\D", "", str(form.get("year", "")))[:4]
+    return {
+        "kind": kind if kind in DOCUMENT_KINDS else "other",
+        "title": str(form.get("title", "")).strip()[:200],
+        "issuer": str(form.get("issuer", "")).strip()[:200],
+        "year": year,
+        "number": str(form.get("number", "")).strip()[:80],
+        "valid_until": clean_promo_until(str(form.get("valid_until", ""))),
+        "status": status if status in DOCUMENT_STATUSES else "pending",
+    }
+
+
+@app.post("/admin/providers/{provider_id}/documents")
+async def admin_document_create(request: Request, provider_id: int):
+    if guard := require_admin(request):
+        return guard
+    form = await request.form()
+    back = f"/admin/providers/{provider_id}/edit"
+    upload = form.get("file")
+    sent = docs.is_sent(upload)
+    file = await docs.read_document(upload)
+    if sent and file is None:
+        return RedirectResponse(back + "?doc_error=1#documents", status_code=REDIRECT)
+    with db_session() as conn:
+        if crud.get_provider(conn, provider_id) is None:
+            raise HTTPException(status_code=404, detail="Запись не найдена")
+        data = document_form_data(form)
+        data["provider_id"] = provider_id
+        if file:
+            data_bytes, extension, original = file
+            data["file_name"] = docs.store_document(data_bytes, extension)
+            data["original_name"] = original
+        crud.create_document(conn, data)
+    return RedirectResponse(back + "#documents", status_code=REDIRECT)
+
+
+@app.post("/admin/documents/{document_id}")
+async def admin_document_update(request: Request, document_id: int):
+    if guard := require_admin(request):
+        return guard
+    form = await request.form()
+    with db_session() as conn:
+        document = crud.get_document(conn, document_id)
+        if document is None:
+            raise HTTPException(status_code=404, detail="Документ не найден")
+        crud.update_document(conn, document_id, document_form_data(form))
+    back = form.get("next", "")
+    back = back if isinstance(back, str) and back.startswith("/admin") else "/admin"
+    return RedirectResponse(back + "#documents", status_code=REDIRECT)
+
+
+@app.post("/admin/documents/{document_id}/delete")
+async def admin_document_delete(request: Request, document_id: int):
+    if guard := require_admin(request):
+        return guard
+    form = await request.form()
+    with db_session() as conn:
+        document = crud.get_document(conn, document_id)
+        if document is None:
+            raise HTTPException(status_code=404, detail="Документ не найден")
+        crud.delete_document(conn, document_id)
+    docs.remove_document_files([document["file_name"]])
+    back = form.get("next", "")
+    back = back if isinstance(back, str) and back.startswith("/admin") else "/admin"
+    return RedirectResponse(back + "#documents", status_code=REDIRECT)
+
+
+@app.get("/admin/documents/{document_id}/file")
+def admin_document_file(request: Request, document_id: int):
+    """Файл документа - только администратору. Ссылки на него нет нигде,
+    кроме админки, а без входа этот адрес отправляет на страницу входа."""
+    if guard := require_admin(request):
+        return guard
+    with db_session() as conn:
+        document = crud.get_document(conn, document_id)
+    path = docs.document_path(document["file_name"]) if document else None
+    if path is None:
+        raise HTTPException(status_code=404, detail="Файл не найден")
+    return FileResponse(
+        path,
+        media_type=docs.MEDIA_TYPES.get(path.suffix, "application/octet-stream"),
+        headers={
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Disposition": "inline",
+        },
+    )
 
 
 @app.get("/admin/applications", response_class=HTMLResponse)
@@ -3331,6 +3457,7 @@ def admin_application_detail(request: Request, application_id: int, paid: str = 
             "paid": crud.get_promo_payment(conn, payment_id) if payment_id else None,
             "methods": application_methods(conn, application),
             "consent": crud.get_consent(conn, "application", application_id),
+            "documents": crud.list_application_documents(conn, application_id),
             "actions": crud.data_actions_for(conn, "application", application_id),
             "markers": health_markers(
                 application["name"], application["comment"], application["address"]
@@ -3406,6 +3533,11 @@ async def admin_personal_data_action(
         elif crud.get_review(conn, record_id) is None:
             raise HTTPException(status_code=404, detail="Отзыв не найден")
 
+        doc_files: list[str] = []
+        if subject_type == "application":
+            # Документы, не перешедшие к карточке, - те же персональные
+            # данные заявителя: уходят вместе с заявкой.
+            doc_files = crud.drop_unlinked_application_documents(conn, record_id)
         if action == "delete":
             crud.delete_personal_data(conn, subject_type, record_id, reason)
         else:
@@ -3416,6 +3548,7 @@ async def admin_personal_data_action(
 
     if drop_file:
         remove_upload(logo_path)
+    docs.remove_document_files(doc_files)
     return RedirectResponse(back, status_code=REDIRECT)
 
 
@@ -3424,7 +3557,9 @@ def admin_application_delete(request: Request, application_id: int):
     if guard := require_admin(request):
         return guard
     with db_session() as conn:
+        doc_files = crud.drop_unlinked_application_documents(conn, application_id)
         crud.delete_application(conn, application_id)
+    docs.remove_document_files(doc_files)
     return RedirectResponse("/admin/applications", status_code=REDIRECT)
 
 

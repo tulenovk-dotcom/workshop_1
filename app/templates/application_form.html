@@ -303,6 +303,18 @@
     <p class="hint">{{ t('До 2000 символов.') }}</p>
   </div>
 
+  {# Документы - по желанию и в самом конце, чтобы не мешать отправить
+     заявку. Тип, год и номер заполняет администратор, человеку достаточно
+     выбрать файл. Файлы на сайте не публикуются. #}
+  <div class="field field-wide docs-field">
+    <label for="documents">{{ t('Диплом, сертификат или лицензия') }}
+      <span class="optional">({{ t('по желанию') }})</span></label>
+    <input type="file" id="documents" name="documents" multiple
+           accept="image/jpeg,image/png,image/webp,application/pdf">
+    <p class="docs-perk">{{ t('Карточки с проверенными документами получают значок «Документы проверены» и стоят выше в списке.') }}</p>
+    <p class="hint">{{ t('Фото с телефона или PDF, до 8 МБ, можно несколько. Файлы видит только команда erekshe.kz, на сайте они не публикуются. Можно прислать и позже в WhatsApp.') }}</p>
+  </div>
+
   {# Honeypot: поле спрятано от людей, его заполняют только боты. #}
   <div class="trap" aria-hidden="true">
     <label for="company_site">{{ t('Не заполняйте это поле') }}</label>

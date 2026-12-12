@@ -326,6 +326,34 @@ CREATE TABLE IF NOT EXISTS requests (
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
+
+-- Документы специалистов и центров: диплом, сертификат, лицензия.
+-- Сам файл лежит в закрытой папке (DOCS_DIR, не внутри /static) и
+-- открывается только из админки. На сайте виден лишь значок
+-- «Документы проверены», если хоть один документ проверен и не истёк.
+-- Присланный с заявкой документ сначала привязан к заявке, а при создании
+-- карточки по ней переходит к карточке.
+CREATE TABLE IF NOT EXISTS documents (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    provider_id INTEGER REFERENCES providers(id) ON DELETE CASCADE,
+    application_id INTEGER REFERENCES applications(id) ON DELETE SET NULL,
+    -- diploma, certificate, license, registration, other (app/reference.py)
+    kind TEXT NOT NULL DEFAULT 'other',
+    title TEXT NOT NULL DEFAULT '',
+    issuer TEXT NOT NULL DEFAULT '',
+    year TEXT NOT NULL DEFAULT '',
+    number TEXT NOT NULL DEFAULT '',
+    -- 'ГГГГ-ММ-ДД' или пусто (бессрочно). Истёк - значок не даёт.
+    valid_until TEXT NOT NULL DEFAULT '',
+    -- Имя файла в DOCS_DIR и как он назывался у человека. Пусто - документ
+    -- заведён без файла (например, смотрели оригинал вживую).
+    file_name TEXT NOT NULL DEFAULT '',
+    original_name TEXT NOT NULL DEFAULT '',
+    -- pending - на проверке, checked - проверен.
+    status TEXT NOT NULL DEFAULT 'pending',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
 """
 
 # Индексы создаются после миграций: на старой базе колонка с хешем адреса
@@ -349,6 +377,8 @@ CREATE INDEX IF NOT EXISTS idx_promo_payments_day ON promo_payments(paid_on);
 CREATE INDEX IF NOT EXISTS idx_promo_reminders_provider ON promo_reminders(provider_id, promo_until);
 CREATE INDEX IF NOT EXISTS idx_promo_views_provider ON promo_views(provider_id, day);
 CREATE INDEX IF NOT EXISTS idx_card_views_provider ON card_views_daily(provider_id, day);
+CREATE INDEX IF NOT EXISTS idx_documents_provider ON documents(provider_id, status);
+CREATE INDEX IF NOT EXISTS idx_documents_application ON documents(application_id);
 """
 
 

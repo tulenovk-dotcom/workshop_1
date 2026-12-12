@@ -24,6 +24,14 @@
   {% endif %}
 {% endmacro %}
 
+{#- Значок «Документы проверены»: хотя бы один документ (диплом,
+    сертификат, лицензия) проверен командой и не истёк. Названия самих
+    документов на сайте не показываются - только значок. -#}
+{% macro docs_badge() %}
+  <span class="badge badge-verified" title="{{ t('Диплом, сертификат или лицензию проверила команда erekshe.kz') }}">
+    <svg class="badge-verified-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3.2 8.6l3 3 6.6-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>{{ t('Документы проверены') }}</span>
+{%- endmacro %}
+
 {% macro price_line(provider) %}
   {% if provider.pricing == 'free' %}
     {{ t('Бесплатно') }}
@@ -100,6 +108,7 @@
         </p>
       {% endif %}
       <h2 class="pc-name"><a href="{{ url('/providers/' ~ p.id) }}">{{ p.name }}</a></h2>
+      {% if p.docs_verified %}<p class="pc-verified">{{ docs_badge() }}</p>{% endif %}
 
       <div class="badges">
         {% for m in methods %}

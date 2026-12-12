@@ -1988,6 +1988,67 @@ input:focus, select:focus, textarea:focus {
 .ev-limited { background: var(--amber-bg); color: var(--amber); border-color: #f0dcae; }
 .ev-none { background: var(--red-bg); color: var(--red); border-color: #eec4c4; }
 
+/* Значок «Документы проверены». Цвет тот же зелёный, что у доказанных
+   методов, но форма другая - пилюля с галочкой, - чтобы не путать
+   «метод доказан» и «документы специалиста проверены». */
+.badge-verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 11px 3px 8px;
+  border-radius: 999px;
+  background: var(--green-bg);
+  color: var(--green);
+  border-color: #bfe3cf;
+  white-space: nowrap;
+}
+.badge-verified-icon { flex: none; }
+.pc-verified { margin: 0; }
+.provider-verified {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 8px 0 0;
+}
+.provider-verified .badge-verified { font-size: 0.86rem; }
+.provider-verified-note { color: var(--muted); font-size: 0.85rem; }
+
+/* Поле документов в заявке: по желанию, в конце формы. Строка о том,
+   что даёт значок, - зелёная, как сам значок. */
+.docs-field .optional { font-weight: var(--w-regular); color: var(--muted); }
+.docs-field .docs-perk { margin: 2px 0 0; color: var(--green); font-weight: var(--w-semibold); font-size: 0.9rem; }
+.docs-field .hint { margin: 0; }
+.docs-field input[type="file"] {
+  width: 100%;
+  padding: 12px;
+  border: 2px dashed #bfe3cf;
+  border-radius: var(--r-control);
+  background: var(--green-bg);
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.docs-field input[type="file"]::file-selector-button {
+  margin-right: 12px;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 10px;
+  background: var(--green);
+  color: #fff;
+  font: inherit;
+  font-weight: var(--w-semibold);
+  cursor: pointer;
+}
+
+/* Документы в админке: таблица с правкой прямо в строке. */
+.docs-admin { margin-top: 28px; }
+.docs-admin .admin-table select,
+.docs-admin .admin-table input { width: 100%; min-width: 0; font-size: 0.85rem; padding: 6px 8px; }
+.docs-admin .admin-table td { vertical-align: top; }
+.doc-status-checked { color: var(--green); font-weight: var(--w-semibold); }
+.doc-status-pending { color: var(--amber); font-weight: var(--w-semibold); }
+.doc-row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
 /* Ключ к меткам стоит до списка, который он объясняет: без него
    цветные плашки в карточках — просто украшение. */
 /* Расшифровка плашек над списком: три метки в ряд, под ними оговорка
