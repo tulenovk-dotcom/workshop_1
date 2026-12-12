@@ -1988,18 +1988,19 @@ input:focus, select:focus, textarea:focus {
 .ev-limited { background: var(--amber-bg); color: var(--amber); border-color: #f0dcae; }
 .ev-none { background: var(--red-bg); color: var(--red); border-color: #eec4c4; }
 
-/* Значок «Документы проверены». Цвет тот же зелёный, что у доказанных
-   методов, но форма другая - пилюля с галочкой, - чтобы не путать
-   «метод доказан» и «документы специалиста проверены». */
+/* Значок «Документы проверены»: пилюля с галочкой, залитая зелёным, -
+   чтобы не путать с бледными метками «метод доказан». */
 .badge-verified {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   padding: 3px 11px 3px 8px;
   border-radius: 999px;
-  background: var(--green-bg);
-  color: var(--green);
-  border-color: #bfe3cf;
+  /* Залитый, а не бледный: бледно-зелёными идут метки доказанных
+     методов прямо под ним, и бледный значок с ними сливался. */
+  background: var(--green);
+  color: #fff;
+  border-color: var(--green);
   white-space: nowrap;
 }
 .badge-verified-icon { flex: none; }
