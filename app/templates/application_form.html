@@ -309,10 +309,40 @@
   <div class="field field-wide docs-field">
     <label for="documents">{{ t('Диплом, сертификат или лицензия') }}
       <span class="optional">({{ t('по желанию') }})</span></label>
-    <input type="file" id="documents" name="documents" multiple
-           accept="image/jpeg,image/png,image/webp,application/pdf">
+    {# Каждый документ - своё поле: на телефоне повторный выбор файла в том
+       же поле заменяет прежний. Следующие поля открываются кнопкой. #}
+    <div class="docs-inputs">
+      {% for i in range(5) %}
+        <input type="file" name="documents" {% if i == 0 %}id="documents"{% else %}hidden{% endif %}
+               aria-label="{{ t('Документ %s')|format(i + 1) }}"
+               accept="image/jpeg,image/png,image/webp,application/pdf">
+      {% endfor %}
+    </div>
+    <button type="button" class="btn btn-outline btn-small docs-more" hidden>+ {{ t('Добавить ещё документ') }}</button>
+    <script>
+      (function () {
+        var box = document.currentScript.parentNode;
+        var inputs = box.querySelectorAll('.docs-inputs input');
+        var more = box.querySelector('.docs-more');
+        function next() {
+          for (var i = 0; i < inputs.length; i++) if (inputs[i].hidden) return inputs[i];
+          return null;
+        }
+        function refresh() {
+          var last = null;
+          for (var i = 0; i < inputs.length; i++) if (!inputs[i].hidden) last = inputs[i];
+          more.hidden = !(last && last.files && last.files.length && next());
+        }
+        for (var i = 0; i < inputs.length; i++) inputs[i].addEventListener('change', refresh);
+        more.addEventListener('click', function () {
+          var n = next();
+          if (n) { n.hidden = false; n.click(); }
+          refresh();
+        });
+      })();
+    </script>
     <p class="docs-perk">{{ t('Карточки с проверенными документами получают значок «Документы проверены» и стоят выше в списке.') }}</p>
-    <p class="hint">{{ t('Фото с телефона или PDF, до 8 МБ, можно несколько. Файлы видит только команда erekshe.kz, на сайте они не публикуются. Можно прислать и позже в WhatsApp.') }}</p>
+    <p class="hint">{{ t('Фото с телефона или PDF, до 8 МБ, до пяти документов. Файлы видит только команда erekshe.kz, на сайте они не публикуются. Можно прислать и позже в WhatsApp.') }}</p>
   </div>
 
   {# Honeypot: поле спрятано от людей, его заполняют только боты. #}

@@ -2019,6 +2019,10 @@ input:focus, select:focus, textarea:focus {
 .docs-field .optional { font-weight: var(--w-regular); color: var(--muted); }
 .docs-field .docs-perk { margin: 2px 0 0; color: var(--green); font-weight: var(--w-semibold); font-size: 0.9rem; }
 .docs-field .hint { margin: 0; }
+.docs-inputs { display: flex; flex-direction: column; gap: 8px; }
+.docs-field .docs-more { align-self: flex-start; width: auto; margin-top: 2px; }
+.docs-field .docs-more[hidden] { display: none; }
+.docs-field input[type="file"][hidden] { display: none; }
 .docs-field input[type="file"] {
   width: 100%;
   padding: 12px;
