@@ -3154,13 +3154,14 @@ def provider_form_data(
 
 @app.get("/admin/providers/new", response_class=HTMLResponse)
 def admin_provider_new(request: Request, from_application: str = "",
-                       error_amount: str = ""):
+                       error_amount: str = "", doc_error: str = ""):
     if guard := require_admin(request):
         return guard
     application_id = parse_int(from_application)
     prefill: dict | None = None
     selected: set[int] = set()
     paid_plan = None
+    app_documents = []
     with db_session() as conn:
         methods = crud.list_methods(conn)
         if application_id is not None:
@@ -3168,6 +3169,7 @@ def admin_provider_new(request: Request, from_application: str = "",
             if application is None:
                 raise HTTPException(status_code=404, detail="Заявка не найдена")
             prefill, selected = provider_prefill(conn, application)
+            app_documents = crud.list_application_documents(conn, application_id)
             paid_plan = application_promo_plan(application)
     paid_until = (
         payments.add_months(payments.today_local(), paid_plan["months"]).isoformat()
@@ -3185,6 +3187,8 @@ def admin_provider_new(request: Request, from_application: str = "",
             "methods": methods,
             "selected_methods": selected,
             "error_amount": bool(error_amount),
+            "app_documents": app_documents,
+            "doc_error": bool(doc_error),
             "title": "Новое место занятий",
         },
     )
@@ -3222,6 +3226,23 @@ async def admin_provider_create(request: Request):
             back += f"&from_application={application_id}"
         return RedirectResponse(back, status_code=REDIRECT)
 
+    # Документ, заведённый прямо в форме новой карточки (по желанию).
+    doc_upload = form.get("doc_file")
+    doc_file = await docs.read_document(doc_upload)
+    if docs.is_sent(doc_upload) and doc_file is None:
+        back = "/admin/providers/new?doc_error=1"
+        if application_id is not None:
+            back += f"&from_application={application_id}"
+        return RedirectResponse(back + "#documents", status_code=REDIRECT)
+    doc_fields = {
+        key[4:]: form.get(key, "")
+        for key in ("doc_kind", "doc_title", "doc_issuer", "doc_year",
+                    "doc_number", "doc_valid_until", "doc_status")
+    }
+    wants_doc = bool(doc_file) or any(
+        str(doc_fields[k]).strip() for k in ("title", "issuer", "year", "number")
+    )
+
     logo_path = await save_logo(form.get("logo"), base_logo)
     data, method_ids = provider_form_data(
         _form_defaults(form), form.getlist("methods"), logo_path
@@ -3235,6 +3256,14 @@ async def admin_provider_create(request: Request):
         data["promo_until"] = ""
     with db_session() as conn:
         provider_id = crud.create_provider(conn, data, method_ids)
+        if wants_doc:
+            doc = document_form_data(doc_fields)
+            doc["provider_id"] = provider_id
+            if doc_file:
+                data_bytes, extension, original = doc_file
+                doc["file_name"] = docs.store_document(data_bytes, extension)
+                doc["original_name"] = original
+            crud.create_document(conn, doc)
         if manual_start:
             record_manual_promo(conn, provider_id, "", data["promo_until"],
                                 manual_start, amount)

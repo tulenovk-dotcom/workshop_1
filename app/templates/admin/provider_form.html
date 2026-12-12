@@ -299,6 +299,73 @@
     {% endfor %}
   </fieldset>
 
+  {% if not provider %}
+  {#- Документ можно завести сразу при создании карточки. Остальные -
+      в блоке «Документы» после сохранения. -#}
+  <fieldset class="field field-wide doc-new" id="documents">
+    <legend>Документы</legend>
+    {% if doc_error %}
+      <p class="notice notice-warn">Файл документа не принят: нужно фото (JPEG,
+        PNG, WebP) или PDF до 8 МБ. Карточка не сохранена.</p>
+    {% endif %}
+    {% if app_documents %}
+      <p class="hint">Из заявки придут в карточку сами, со статусом «На проверке»:</p>
+      <ul class="docs-list">
+        {% for d in app_documents %}
+          <li><a href="/admin/documents/{{ d.id }}/file" target="_blank" rel="noopener">{{ d.original_name or ('Документ ' ~ loop.index) }}</a></li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+    <p class="hint">Можно добавить документ сразу. На сайте видно только значок
+      «Документы проверены», если статус «Проверен». Тип, год и статус
+      документов из заявки проставьте после сохранения, в блоке «Документы».</p>
+    <div class="admin-form doc-card">
+      <div class="field">
+        <label for="doc_kind">Тип</label>
+        <select id="doc_kind" name="doc_kind">
+          {% for code, label in DOCUMENT_KINDS.items() %}
+            <option value="{{ code }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="doc_title">Название, специальность</label>
+        <input type="text" id="doc_title" name="doc_title" maxlength="200" placeholder="Логопедия">
+      </div>
+      <div class="field">
+        <label for="doc_issuer">Кто выдал</label>
+        <input type="text" id="doc_issuer" name="doc_issuer" maxlength="200" placeholder="КазНПУ им. Абая">
+      </div>
+      <div class="field">
+        <label for="doc_year">Год</label>
+        <input type="text" id="doc_year" name="doc_year" inputmode="numeric" maxlength="4">
+      </div>
+      <div class="field">
+        <label for="doc_number">Номер</label>
+        <input type="text" id="doc_number" name="doc_number" maxlength="80">
+      </div>
+      <div class="field">
+        <label for="doc_valid">Действует до</label>
+        <input type="date" id="doc_valid" name="doc_valid_until">
+        <p class="hint">Пусто - бессрочно.</p>
+      </div>
+      <div class="field">
+        <label for="doc_status">Статус</label>
+        <select id="doc_status" name="doc_status">
+          {% for code, label in DOCUMENT_STATUSES.items() %}
+            <option value="{{ code }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="doc_file">Файл</label>
+        <input type="file" id="doc_file" name="doc_file" accept="image/jpeg,image/png,image/webp,application/pdf">
+        <p class="hint">Фото или PDF до 8 МБ. Можно без файла.</p>
+      </div>
+    </div>
+  </fieldset>
+  {% endif %}
+
   <div class="filter-actions">
     <button type="submit" class="btn btn-primary">Сохранить</button>
     <a class="btn btn-ghost" href="/admin">Отмена</a>
