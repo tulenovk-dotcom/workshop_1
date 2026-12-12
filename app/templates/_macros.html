@@ -107,7 +107,10 @@
           {{ t('Подходит по %s из %s')|format(matched|length, total) }}{% if matched|length < total %}: {% for c in matched %}{{ t(c.label)|lower }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}
         </p>
       {% endif %}
-      <h2 class="pc-name"><a href="{{ url('/providers/' ~ p.id) }}">{{ p.name }}</a></h2>
+      <h2 class="pc-name"><a href="{{ url('/providers/' ~ p.id) }}">{{ p.name }}</a>
+        {#- На телефоне вместо строки со значком - галочка после имени:
+            строка занимала место в компактной карточке. -#}
+        {% if p.docs_verified %}<span class="pc-verified-tick" title="{{ t('Документы проверены') }}"><svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true" focusable="false"><path d="M3.2 8.6l3 3 6.6-7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="visually-hidden">{{ t('Документы проверены') }}</span></span>{% endif %}</h2>
       {% if p.docs_verified %}<p class="pc-verified">{{ docs_badge() }}</p>{% endif %}
 
       <div class="badges">
