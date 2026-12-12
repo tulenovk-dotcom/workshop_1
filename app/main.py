@@ -3239,9 +3239,8 @@ async def admin_provider_create(request: Request):
         for key in ("doc_kind", "doc_title", "doc_issuer", "doc_year",
                     "doc_number", "doc_valid_until", "doc_status")
     }
-    wants_doc = bool(doc_file) or any(
-        str(doc_fields[k]).strip() for k in ("title", "issuer", "year", "number")
-    )
+    # Документ вручную - только файл и галочка «Проверен».
+    wants_doc = bool(doc_file)
 
     logo_path = await save_logo(form.get("logo"), base_logo)
     data, method_ids = provider_form_data(
@@ -3416,7 +3415,12 @@ async def admin_document_update(request: Request, document_id: int):
         document = crud.get_document(conn, document_id)
         if document is None:
             raise HTTPException(status_code=404, detail="Документ не найден")
-        crud.update_document(conn, document_id, document_form_data(form))
+        # В админке у документа меняется только статус: остальные поля
+        # заполнять вручную не нужно (решение владельца 12.12.2026).
+        status = str(form.get("status", ""))
+        crud.set_document_status(
+            conn, document_id, status if status in DOCUMENT_STATUSES else "pending"
+        )
     back = form.get("next", "")
     back = back if isinstance(back, str) and back.startswith("/admin") else "/admin"
     return RedirectResponse(back + "#documents", status_code=REDIRECT)

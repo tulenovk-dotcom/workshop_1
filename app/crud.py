@@ -1867,3 +1867,10 @@ def mark_document_checked(
         " WHERE id = ? AND provider_id = ?",
         (now_iso(), document_id, provider_id),
     )
+
+
+def set_document_status(conn: sqlite3.Connection, document_id: int, status: str) -> None:
+    conn.execute(
+        "UPDATE documents SET status = ?, updated_at = ? WHERE id = ?",
+        (status, now_iso(), document_id),
+    )

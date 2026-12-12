@@ -2088,6 +2088,8 @@ input:focus, select:focus, textarea:focus {
 .doc-manual { margin-top: 14px; }
 .doc-manual .doc-card { margin-top: 10px; }
 .docs-app-title { margin: 18px 0 4px; }
+.doc-add-line { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 14px; }
+.doc-add-line > label:first-child { font-weight: var(--w-semibold); }
 
 /* Ключ к меткам стоит до списка, который он объясняет: без него
    цветные плашки в карточках — просто украшение. */

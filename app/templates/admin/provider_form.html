@@ -324,53 +324,11 @@
     {% elif from_application %}
       <p class="hint">К заявке документы не приложены. Карточка создастся без значка.</p>
     {% endif %}
-    <details class="doc-manual">
-      <summary>Добавить документ вручную (например, прислали в WhatsApp)</summary>
-    <div class="admin-form doc-card">
-      <div class="field">
-        <label for="doc_kind">Тип</label>
-        <select id="doc_kind" name="doc_kind">
-          {% for code, label in DOCUMENT_KINDS.items() %}
-            <option value="{{ code }}">{{ label }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="field">
-        <label for="doc_title">Название, специальность</label>
-        <input type="text" id="doc_title" name="doc_title" maxlength="200" placeholder="Логопедия">
-      </div>
-      <div class="field">
-        <label for="doc_issuer">Кто выдал</label>
-        <input type="text" id="doc_issuer" name="doc_issuer" maxlength="200" placeholder="КазНПУ им. Абая">
-      </div>
-      <div class="field">
-        <label for="doc_year">Год</label>
-        <input type="text" id="doc_year" name="doc_year" inputmode="numeric" maxlength="4">
-      </div>
-      <div class="field">
-        <label for="doc_number">Номер</label>
-        <input type="text" id="doc_number" name="doc_number" maxlength="80">
-      </div>
-      <div class="field">
-        <label for="doc_valid">Действует до</label>
-        <input type="date" id="doc_valid" name="doc_valid_until">
-        <p class="hint">Пусто - бессрочно.</p>
-      </div>
-      <div class="field">
-        <label for="doc_status">Статус</label>
-        <select id="doc_status" name="doc_status">
-          {% for code, label in DOCUMENT_STATUSES.items() %}
-            <option value="{{ code }}">{{ label }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="field">
-        <label for="doc_file">Файл</label>
-        <input type="file" id="doc_file" name="doc_file" accept="image/jpeg,image/png,image/webp,application/pdf">
-        <p class="hint">Фото или PDF до 8 МБ. Можно без файла.</p>
-      </div>
+    <div class="doc-add-line">
+      <label for="doc_file">{% if app_documents %}Ещё документ (например, прислали в WhatsApp){% else %}Документ (например, прислали в WhatsApp){% endif %}</label>
+      <input type="file" id="doc_file" name="doc_file" accept="image/jpeg,image/png,image/webp,application/pdf">
+      <label class="checkbox"><input type="checkbox" name="doc_status" value="checked"> Проверен</label>
     </div>
-    </details>
   </fieldset>
   {% endif %}
 
@@ -386,9 +344,8 @@
 {% set back = '/admin/providers/' ~ provider.id ~ '/edit' %}
 <section class="docs-admin" id="documents">
   <h2>Документы</h2>
-  <p class="hint">Достаточно поставить статус «Проверен» - карточка получит
-    значок «Документы проверены». Остальное заполнять не обязательно. Файлы
-    и названия людям не показываются.</p>
+  <p class="hint">Поставьте статус «Проверен» - карточка получит значок
+    «Документы проверены». Сами файлы людям не показываются.</p>
 
   {% if doc_error %}
     <p class="notice notice-warn">Файл не принят: нужно фото (JPEG, PNG, WebP)
@@ -411,40 +368,6 @@
           {% if expired %}<p class="hint"><span class="doc-status-pending">Срок истёк, значок не даёт.</span></p>{% endif %}
         </div>
       </div>
-      <details class="doc-more">
-        <summary>Тип, название, год, срок - по желанию</summary>
-        <div class="admin-form">
-          <div class="field">
-            <label>Тип</label>
-            <select name="kind">
-              {% for code, label in DOCUMENT_KINDS.items() %}
-                <option value="{{ code }}" {% if d.kind == code %}selected{% endif %}>{{ label }}</option>
-              {% endfor %}
-            </select>
-          </div>
-          <div class="field">
-            <label>Название, специальность</label>
-            <input type="text" name="title" maxlength="200" value="{{ d.title }}" placeholder="Логопедия">
-          </div>
-          <div class="field">
-            <label>Кто выдал</label>
-            <input type="text" name="issuer" maxlength="200" value="{{ d.issuer }}" placeholder="КазНПУ им. Абая">
-          </div>
-          <div class="field">
-            <label>Год</label>
-            <input type="text" name="year" inputmode="numeric" maxlength="4" value="{{ d.year }}">
-          </div>
-          <div class="field">
-            <label>Номер</label>
-            <input type="text" name="number" maxlength="80" value="{{ d.number }}">
-          </div>
-          <div class="field">
-            <label>Действует до</label>
-            <input type="date" name="valid_until" value="{{ d.valid_until }}">
-            <p class="hint">Пусто - бессрочно.</p>
-          </div>
-        </div>
-      </details>
       <div class="filter-actions doc-row-actions">
         <button type="submit" class="btn btn-primary btn-small">Сохранить</button>
         <button type="submit" class="btn btn-danger btn-small"
@@ -455,57 +378,16 @@
     <p class="empty">Документов пока нет.</p>
   {% endfor %}
 
-  <details class="doc-manual">
-  <summary>Добавить документ (например, прислали в WhatsApp)</summary>
-  <form class="admin-form doc-card card" method="post" action="/admin/providers/{{ provider.id }}/documents"
+  <h3>Добавить документ</h3>
+  <form class="doc-card card doc-add-line" method="post" action="/admin/providers/{{ provider.id }}/documents"
         enctype="multipart/form-data">
-    <div class="field">
-      <label for="doc_kind">Тип</label>
-      <select id="doc_kind" name="kind">
-        {% for code, label in DOCUMENT_KINDS.items() %}
-          <option value="{{ code }}">{{ label }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="field">
-      <label for="doc_title">Название, специальность</label>
-      <input type="text" id="doc_title" name="title" maxlength="200" placeholder="Логопедия">
-    </div>
-    <div class="field">
-      <label for="doc_issuer">Кто выдал</label>
-      <input type="text" id="doc_issuer" name="issuer" maxlength="200" placeholder="КазНПУ им. Абая">
-    </div>
-    <div class="field">
-      <label for="doc_year">Год</label>
-      <input type="text" id="doc_year" name="year" inputmode="numeric" maxlength="4">
-    </div>
-    <div class="field">
-      <label for="doc_number">Номер</label>
-      <input type="text" id="doc_number" name="number" maxlength="80">
-    </div>
-    <div class="field">
-      <label for="doc_valid">Действует до</label>
-      <input type="date" id="doc_valid" name="valid_until">
-      <p class="hint">Для лицензий и сертификатов со сроком. Пусто - бессрочно.</p>
-    </div>
-    <div class="field">
-      <label for="doc_status">Статус</label>
-      <select id="doc_status" name="status">
-        {% for code, label in DOCUMENT_STATUSES.items() %}
-          <option value="{{ code }}">{{ label }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="field">
-      <label for="doc_file">Файл</label>
-      <input type="file" id="doc_file" name="file" accept="image/jpeg,image/png,image/webp,application/pdf">
-      <p class="hint">Фото или PDF до 8 МБ. Можно без файла, если смотрели оригинал.</p>
-    </div>
+    <label for="doc_file">Файл (например, прислали в WhatsApp)</label>
+    <input type="file" id="doc_file" name="file" required accept="image/jpeg,image/png,image/webp,application/pdf">
+    <label class="checkbox"><input type="checkbox" name="status" value="checked"> Проверен</label>
     <div class="filter-actions">
       <button type="submit" class="btn btn-primary btn-small">Добавить документ</button>
     </div>
   </form>
-  </details>
 </section>
 {% endif %}
 <script src="{{ static_url('admin-geocode.js') }}" defer></script>
