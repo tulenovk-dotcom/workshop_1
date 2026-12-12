@@ -16,6 +16,15 @@
   if (!picker || !choice) { return; }
 
   var otherCode = picker.dataset.cityOther || "other";
+  // Сам ли человек выбрал вариант. Пока нет - при открытии блока
+  // отмечаем продвижение. Выбрал «Бесплатно» - больше не трогаем.
+  var chosen = picker.hasAttribute("data-plan-chosen");
+  Array.prototype.forEach.call(
+    picker.querySelectorAll('input[name="plan"]'),
+    function (input) {
+      input.addEventListener("change", function () { chosen = true; });
+    }
+  );
 
   function cityValue() {
     // «Другой город» вписывается в отдельное поле - оно и главнее.
@@ -27,6 +36,10 @@
     var city = cityValue();
     var allowed = city !== "" && city !== otherCode;
     picker.hidden = !allowed;
+    if (allowed && !chosen) {
+      var paidDefault = picker.querySelector('input[value="promo"]');
+      if (paidDefault) { paidDefault.checked = true; }
+    }
     if (!allowed) {
       // Спрятали - значит выбор снят: иначе человек сменил город, а
       // отметка о продвижении осталась бы висеть незаметно для него.

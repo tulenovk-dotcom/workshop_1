@@ -132,19 +132,17 @@
       Блок спрятан до запуска скрипта и открывается, когда выбран любой
       город (с 16.11.2026 продвижение есть во всех городах). Без скрипта человек просто размещается бесплатно,
       и ничего лишнего ему не обещано. -#}
+  {#- С 12.12.2026 (тест) продвижение стоит первым и выбирается само, когда
+      блок открылся. В разметке отмечено «Бесплатно»: без скрипта блок
+      спрятан, и платное не уйдёт незаметно. Отмечает продвижение скрипт
+      promo-pick.js, и только пока человек сам ничего не выбирал.
+      data-plan-chosen - форма вернулась с ошибками, выбор человека уже есть. -#}
   <fieldset class="field field-wide plan-picker" hidden data-plan-picker
-            data-city-other="{{ CITY_OTHER }}">
+            data-city-other="{{ CITY_OTHER }}"{% if form.plan %} data-plan-chosen{% endif %}>
     <legend>{{ t('Как разместиться') }}</legend>
-    <p class="hint">{{ t('Выбор ни на что не влияет при проверке: карточку публикуем в обоих случаях.') }}</p>
+    <p class="hint">{{ t('Выбор ни на что не влияет при проверке: карточку публикуем в обоих случаях.') }}
+      {{ t('Бесплатное размещение тоже есть, оно сразу под продвижением.') }}</p>
     <div class="plan-list">
-      <label class="plan-option">
-        <input type="radio" name="plan" value="free"
-               {% if form.plan != 'promo' %}checked{% endif %}>
-        <span class="plan-text">
-          <strong>{{ t('Бесплатно') }}<span class="plan-price">0 ₸</span></strong>
-          <span>{{ t('Карточка со всеми данными. Место в списке по оценкам родителей.') }}</span>
-        </span>
-      </label>
       {#- Платный вариант окрашен так же, как блок «Продвижение» в каталоге:
           человек сразу видит, как будет выглядеть место, за которое платит. -#}
       <label class="plan-option plan-option-promo">
@@ -176,6 +174,14 @@
             {% endfor %}
           </span>
           <span class="plan-note">{{ t('В блоке пять мест. Если желающих больше, карточки показываются по очереди, по 3 часа.') }}</span>
+        </span>
+      </label>
+      <label class="plan-option">
+        <input type="radio" name="plan" value="free"
+               {% if form.plan != 'promo' %}checked{% endif %}>
+        <span class="plan-text">
+          <strong>{{ t('Бесплатно') }}<span class="plan-price">0 ₸</span></strong>
+          <span>{{ t('Карточка со всеми данными. Место в списке по оценкам родителей.') }}</span>
         </span>
       </label>
     </div>
