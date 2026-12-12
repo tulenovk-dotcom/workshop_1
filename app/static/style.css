@@ -2004,8 +2004,20 @@ input:focus, select:focus, textarea:focus {
   white-space: nowrap;
 }
 .badge-verified-icon { flex: none; }
-.pc-verified { margin: 0; }
-.pc-verified-inline { display: none; }
+/* Карточка с проверенными документами: зелёная рамка и лента в углу.
+   Лента стоит поверх верхнего поля карточки, поле для неё увеличено. */
+.card.provider-card.is-verified {
+  position: relative;
+  padding-top: 46px;
+  box-shadow: inset 0 0 0 2px var(--green), 0 4px 16px rgba(43, 90, 140, 0.07);
+}
+.pc-ribbon { position: absolute; top: 0; left: 0; margin: 0; }
+.pc-ribbon .badge-verified {
+  border-radius: var(--r-block) 0 14px 0;
+  padding: 5px 14px 5px 12px;
+  font-size: 0.8rem;
+  font-weight: var(--w-bold);
+}
 .provider-verified {
   display: flex;
   flex-wrap: wrap;
@@ -3143,20 +3155,7 @@ tr[hidden] { display: none; }
      удлиняли карточку и ничего не решали. Полный текст - на странице
      карточки, на компьютере описание в списке остаётся. */
   .pc-main > .pc-description { display: none; }
-  /* Значок «Документы проверены» на телефоне - зелёным текстом с
-     галочкой в строке под именем, без отдельной строки. */
-  .pc-main > .pc-verified { display: none; }
-  .pc-verified-inline { display: block; margin-top: 2px; white-space: nowrap; }
-  .pc-verified-inline .badge-verified {
-    padding: 0;
-    background: none;
-    border: none;
-    color: var(--green);
-    font-weight: var(--w-bold);
-    font-size: inherit;
-    vertical-align: baseline;
-    gap: 3px;
-  }
+  .card.provider-card.is-verified { padding-top: 40px; }
   .pc-main > .badges { margin-top: 8px; gap: 5px; }
   .pc-main .badges .badge { padding: 3px 9px; }
   .pc-side { margin-top: 7px; padding-top: 12px; gap: 10px 12px; }

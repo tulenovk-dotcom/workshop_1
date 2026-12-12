@@ -94,8 +94,11 @@
     и то же место выглядело одинаково. matched - пункты помощника, которые
     это место закрывает; total - сколько пунктов человек выбрал. -#}
 {% macro provider_card(p, methods, matched=None, total=0) %}
-  <article class="card provider-card" data-provider-id="{{ p.id }}"
+  <article class="card provider-card{% if p.docs_verified %} is-verified{% endif %}" data-provider-id="{{ p.id }}"
            {% if p.lat is not none and p.lng is not none %}data-lat="{{ p.lat }}" data-lng="{{ p.lng }}"{% endif %}>
+    {#- Лента «Документы проверены» в левом верхнем углу и зелёная рамка
+        карточки (выбор владельца 12.12.2026, вариант 4). -#}
+    {% if p.docs_verified %}<p class="pc-ribbon">{{ docs_badge() }}</p>{% endif %}
     <div class="pc-media">
       {{ logo(p, 'xl') }}
       {{ rating(p.rating_avg, p.reviews_count) }}
@@ -108,7 +111,6 @@
         </p>
       {% endif %}
       <h2 class="pc-name"><a href="{{ url('/providers/' ~ p.id) }}">{{ p.name }}</a></h2>
-      {% if p.docs_verified %}<p class="pc-verified">{{ docs_badge() }}</p>{% endif %}
 
       <div class="badges">
         {% for m in methods %}
@@ -120,9 +122,6 @@
       <p class="pc-line">
         <span class="pc-key">{{ t('Где заниматься') }}:</span>
         {{ t(PROVIDER_TYPES.get(p.provider_type, p.provider_type)) }}{% if p.specialty %}, <span class="pc-nowrap">{{ t(p.specialty) }}</span>{% endif %}
-        {#- На телефоне значок «Документы проверены» стоит в этой строке
-            зелёным текстом, а не отдельной строкой: так карточка не растёт. -#}
-        {% if p.docs_verified %}<span class="pc-verified-inline">{{ docs_badge() }}</span>{% endif %}
         {% if p.is_test %}<span class="chip chip-test">{{ t('тестовая запись') }}</span>{% endif %}
       </p>
       <p class="pc-line"><span class="pc-key">{{ t('Возраст детей') }}:</span> {{ age_line(p) }}</p>
