@@ -2005,18 +2005,7 @@ input:focus, select:focus, textarea:focus {
 }
 .badge-verified-icon { flex: none; }
 .pc-verified { margin: 0; }
-.pc-verified-tick {
-  display: none;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  margin-left: 4px;
-  border-radius: 50%;
-  background: var(--green);
-  color: #fff;
-  vertical-align: -2px;
-}
+.pc-verified-inline { display: none; }
 .provider-verified {
   display: flex;
   flex-wrap: wrap;
@@ -3154,10 +3143,20 @@ tr[hidden] { display: none; }
      удлиняли карточку и ничего не решали. Полный текст - на странице
      карточки, на компьютере описание в списке остаётся. */
   .pc-main > .pc-description { display: none; }
-  /* Значок «Документы проверены» на телефоне - галочкой после имени,
-     без отдельной строки. Полный значок - на странице карточки. */
+  /* Значок «Документы проверены» на телефоне - зелёным текстом с
+     галочкой в строке под именем, без отдельной строки. */
   .pc-main > .pc-verified { display: none; }
-  .pc-verified-tick { display: inline-flex; }
+  .pc-verified-inline { display: block; margin-top: 2px; white-space: nowrap; }
+  .pc-verified-inline .badge-verified {
+    padding: 0;
+    background: none;
+    border: none;
+    color: var(--green);
+    font-weight: var(--w-bold);
+    font-size: inherit;
+    vertical-align: baseline;
+    gap: 3px;
+  }
   .pc-main > .badges { margin-top: 8px; gap: 5px; }
   .pc-main .badges .badge { padding: 3px 9px; }
   .pc-side { margin-top: 7px; padding-top: 12px; gap: 10px 12px; }

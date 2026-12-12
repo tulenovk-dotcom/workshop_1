@@ -107,10 +107,7 @@
           {{ t('Подходит по %s из %s')|format(matched|length, total) }}{% if matched|length < total %}: {% for c in matched %}{{ t(c.label)|lower }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}
         </p>
       {% endif %}
-      <h2 class="pc-name"><a href="{{ url('/providers/' ~ p.id) }}">{{ p.name }}</a>
-        {#- На телефоне вместо строки со значком - галочка после имени:
-            строка занимала место в компактной карточке. -#}
-        {% if p.docs_verified %}<span class="pc-verified-tick" title="{{ t('Документы проверены') }}"><svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true" focusable="false"><path d="M3.2 8.6l3 3 6.6-7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="visually-hidden">{{ t('Документы проверены') }}</span></span>{% endif %}</h2>
+      <h2 class="pc-name"><a href="{{ url('/providers/' ~ p.id) }}">{{ p.name }}</a></h2>
       {% if p.docs_verified %}<p class="pc-verified">{{ docs_badge() }}</p>{% endif %}
 
       <div class="badges">
@@ -123,6 +120,9 @@
       <p class="pc-line">
         <span class="pc-key">{{ t('Где заниматься') }}:</span>
         {{ t(PROVIDER_TYPES.get(p.provider_type, p.provider_type)) }}{% if p.specialty %}, <span class="pc-nowrap">{{ t(p.specialty) }}</span>{% endif %}
+        {#- На телефоне значок «Документы проверены» стоит в этой строке
+            зелёным текстом, а не отдельной строкой: так карточка не растёт. -#}
+        {% if p.docs_verified %}<span class="pc-verified-inline">{{ docs_badge() }}</span>{% endif %}
         {% if p.is_test %}<span class="chip chip-test">{{ t('тестовая запись') }}</span>{% endif %}
       </p>
       <p class="pc-line"><span class="pc-key">{{ t('Возраст детей') }}:</span> {{ age_line(p) }}</p>
