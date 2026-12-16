@@ -21,6 +21,9 @@
   бы только ночь;
 - очередь идёт по номеру записи: кто раньше появился в каталоге, тот ближе
   к началу. Порядок постоянный, поэтому и расписание предсказуемое;
+- карточки с проверенными документами без продвижения стоят первыми в
+  обычном списке и тоже меняются местами по кругу раз в три часа: иначе
+  первой всегда была бы одна и та же (решение владельца, 16.12.2026);
 - кто сейчас не в блоке, остаётся в обычном списке на своём месте. Из
   списка в блок карточка не копируется, а переносится: дважды на одной
   странице её быть не должно.
@@ -30,6 +33,7 @@
 """
 
 from datetime import date, datetime
+from math import gcd
 
 from .timeutil import KZ_TIME
 
@@ -72,10 +76,57 @@ def order_step(moment: datetime) -> int:
     )
 
 
-def split(rows, moment: datetime = None):
+def _flag(row, name: str) -> bool:
+    """Отметка у записи. Нет такого поля - значит, и отметки нет."""
+    try:
+        return bool(row[name])
+    except (IndexError, KeyError, TypeError):
+        return False
+
+
+def rotate_verified(rows, moment: datetime, keep_pinned: bool = False):
+    """Меняет местами проверенные карточки обычного списка.
+
+    Сдвиг по кругу раз в три часа. Проверенные меняются только между
+    собой: занятые ими места в списке остаются за ними, остальные
+    карточки не двигаются. Оценка внутри этой группы на порядок не
+    влияет, очередь идёт по номеру записи.
+
+    keep_pinned - список по одному городу: закреплённая карточка там
+    стоит первой, и в очереди она не участвует.
+    """
+    rows = list(rows)
+    places = [
+        i for i, r in enumerate(rows)
+        if _flag(r, "docs_verified")
+        and not (keep_pinned and _flag(r, "is_pinned"))
+    ]
+    count = len(places)
+    if count < 2:
+        return rows
+
+    # Сутки сдвигают очередь на число, у которого нет общих делителей с
+    # числом карточек. Иначе за кем-то навсегда закрепились бы одни и те
+    # же часы, например только ночь.
+    windows_per_day = 24 // SHIFT_HOURS
+    per_day = windows_per_day + 1
+    while gcd(per_day, count) != 1:
+        per_day += 1
+    start = (
+        moment.date().toordinal() * per_day + moment.hour // SHIFT_HOURS
+    ) % count
+
+    queue = sorted((rows[i] for i in places), key=lambda r: r["id"])
+    for n, place in enumerate(places):
+        rows[place] = queue[(start + n) % count]
+    return rows
+
+
+def split(rows, moment: datetime = None, keep_pinned: bool = False):
     """Делит найденные карточки на блок платных мест и обычный список.
 
-    Возвращает пару: карточки блока и всё остальное в прежнем порядке.
+    Возвращает пару: карточки блока и всё остальное. В остальном порядок
+    прежний, только проверенные карточки меняются местами между собой.
     Пустой блок означает, что показывать его не надо совсем.
     """
     moment = moment or now_local()
@@ -84,7 +135,7 @@ def split(rows, moment: datetime = None):
 
     paid = [r for r in rows if is_paid(r, today)]
     if not paid:
-        return [], rows
+        return [], rotate_verified(rows, moment, keep_pinned)
 
     if len(paid) <= BLOCK_SIZE:
         # Все оплатившие помещаются в блок, и выбирать не из кого. Но
@@ -103,7 +154,7 @@ def split(rows, moment: datetime = None):
 
     chosen = {r["id"] for r in block}
     rest = [r for r in rows if r["id"] not in chosen]
-    return block, rest
+    return block, rotate_verified(rest, moment, keep_pinned)
 
 
 def promo_allowed(city) -> bool:

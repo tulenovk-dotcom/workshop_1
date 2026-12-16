@@ -6,7 +6,7 @@
 """
 
 import unittest
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from app import promo
 from app.timeutil import KZ_TIME
@@ -211,6 +211,65 @@ class SravnenieSObychnoyTest(unittest.TestCase):
         self.assertEqual(promo.usual_text(0.2), "меньше 1")
         self.assertEqual(promo.usual_text(0.6), "1")
         self.assertEqual(promo.usual_text(2.4), "2")
+
+
+class VerifiedRotationTest(unittest.TestCase):
+    """Проверенные карточки без продвижения меняются местами."""
+
+    def _rows(self, count, verified, paid=(), pinned=()):
+        # Как в выдаче: закреплённые, потом проверенные, потом остальные.
+        found = rows(count, paid_ids=paid)
+        for r in found:
+            r["docs_verified"] = r["id"] in verified
+            r["is_pinned"] = r["id"] in pinned
+        return sorted(found, key=lambda r: (
+            not r["is_pinned"], not r["docs_verified"], r["id"]))
+
+    def _ids(self, found, hour=10, day=7, **kw):
+        moment = datetime(2026, 11, day, hour, 0, tzinfo=KZ_TIME)
+        return [r["id"] for r in promo.split(found, moment, **kw)[1]]
+
+    def test_menyayutsya_tolko_proverennye(self):
+        found = self._rows(8, verified=(2, 4, 6))
+        seen = set()
+        for hour in range(0, 24, 3):
+            ids = self._ids(found, hour)
+            self.assertEqual(set(ids[:3]), {2, 4, 6})
+            self.assertEqual(ids[3:], [1, 3, 5, 7, 8])
+            seen.add(ids[0])
+        self.assertEqual(seen, {2, 4, 6})
+
+    def test_vnutri_treh_chasov_poryadok_tot_zhe(self):
+        found = self._rows(8, verified=(2, 4, 6))
+        self.assertEqual(self._ids(found, 9), self._ids(found, 11))
+        self.assertNotEqual(self._ids(found, 11), self._ids(found, 12))
+
+    def test_v_odin_i_tot_zhe_chas_pervym_byvaet_kazhdyj(self):
+        for count in range(2, 25):
+            verified = tuple(range(1, count + 1))
+            found = self._rows(count + 2, verified=verified)
+            start = datetime(2026, 11, 1, 10, 0, tzinfo=KZ_TIME)
+            first = {
+                promo.split(found, start + timedelta(days=d))[1][0]["id"]
+                for d in range(count)
+            }
+            self.assertEqual(first, set(verified), count)
+
+    def test_platnye_ne_smeshivayutsya(self):
+        found = self._rows(8, verified=(2, 4, 6), paid=(4,))
+        block, rest = promo.split(found, MOMENT)
+        self.assertEqual([r["id"] for r in block], [4])
+        self.assertEqual({r["id"] for r in rest[:2]}, {2, 6})
+        self.assertEqual(len(rest), 7)
+
+    def test_zakreplyonnaya_v_gorode_ostayotsya_pervoj(self):
+        found = self._rows(8, verified=(2, 4, 6), pinned=(6,))
+        for hour in range(0, 24, 3):
+            self.assertEqual(self._ids(found, hour, keep_pinned=True)[0], 6)
+
+    def test_odna_proverennaya_i_ni_odnoj(self):
+        self.assertEqual(self._ids(self._rows(4, verified=(3,))), [3, 1, 2, 4])
+        self.assertEqual(self._ids(rows(4)), [1, 2, 3, 4])
 
 
 if __name__ == "__main__":

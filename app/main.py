@@ -924,7 +924,7 @@ def index(
         found = crud.search_providers(conn, filters)
         # Блок платных мест отбирается уже из найденного: сначала честная
         # выдача по фильтрам, и только потом реклама среди неё.
-        promoted, providers = promo.split(found)
+        promoted, providers = promo.split(found, keep_pinned=bool(city))
         count_promo_views(conn, request, promoted)
         # Рекламный баннер стоит, пока идёт оплаченный срок размещения.
         # Срок кончился - место пустеет само, без правки шаблона.
@@ -3838,7 +3838,7 @@ def city_page(request: Request, city_slug: str):
         # человеку нечего на ней делать, а поисковику не нужно её видеть.
         if not found:
             raise HTTPException(status_code=404, detail="Страница не найдена")
-        promoted, providers = promo.split(found)
+        promoted, providers = promo.split(found, keep_pinned=True)
         count_promo_views(conn, request, promoted)
         methods_map = {
             pid: offered_methods(rows)
@@ -3976,7 +3976,7 @@ def direction_page(request: Request, city_slug: str, direction_slug: str):
         # Мало карточек - страницы нет совсем: см. DIRECTION_MIN_CARDS.
         if len(found) < DIRECTION_MIN_CARDS:
             raise HTTPException(status_code=404, detail="Страница не найдена")
-        promoted, providers = promo.split(found)
+        promoted, providers = promo.split(found, keep_pinned=True)
         count_promo_views(conn, request, promoted)
         methods_map = {
             p["id"]: offered_methods(all_methods.get(p["id"], []))
