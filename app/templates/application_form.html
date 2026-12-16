@@ -296,6 +296,26 @@
     </div>
   </div>
 
+  {#- Номер уже есть в каталоге. Блок открывает phone-repeat.js, пока
+      человек заполняет анкету, а без скрипта - сервер после отправки.
+      Галочка обязательна, только когда блок виден. -#}
+  <div class="field field-wide notice notice-warn phone-repeat" data-phone-repeat role="status"
+       data-url="{{ url('/dlya-specialistov/phone-check') }}"{% if not repeat_cards %} hidden{% endif %}>
+    <p><strong>{{ t('Похоже, вы уже есть в каталоге. Карточка с этим номером:') }}</strong></p>
+    <ul data-phone-repeat-list>
+      {% for card in repeat_cards or [] %}
+        <li><a href="{{ url('/providers/%s'|format(card.id)) }}" target="_blank" rel="noopener">{{ card.name }}</a>, {{ city_title(card.city) }}</li>
+      {% endfor %}
+    </ul>
+    <p>{{ t('Если это вы, новая заявка не нужна. Чтобы изменить данные, напишите нам:') }}
+      <a href="mailto:info@erekshe.kz">info@erekshe.kz</a></p>
+    <label class="checkbox">
+      <input type="checkbox" name="repeat_ok" value="1"
+             {% if repeat_cards %}required{% endif %} {% if form.repeat_ok %}checked{% endif %}>
+      {{ t('Это другой филиал или другой специалист, отправить заявку') }}
+    </label>
+  </div>
+
   <div class="field">
     <label for="email">{{ t('Электронная почта') }}</label>
     <input type="email" id="email" name="email" maxlength="120"
@@ -376,4 +396,5 @@
   </p>
 </form>
 <script src="{{ static_url('promo-pick.js') }}" defer></script>
+<script src="{{ static_url('phone-repeat.js') }}" defer></script>
 {% endblock %}

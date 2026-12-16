@@ -1,6 +1,8 @@
 import sqlite3
 from datetime import date, datetime, timedelta, timezone
 
+from .duplicates import cards_with_phone
+
 PROVIDER_FIELDS = (
     "provider_type",
     "name",
@@ -225,6 +227,14 @@ def search_providers(conn: sqlite3.Connection, f: dict) -> list[sqlite3.Row]:
             "ORDER BY docs_verified DESC, rating_avg IS NULL, rating_avg DESC, p.name"
         )
     return conn.execute(" ".join(sql), params).fetchall()
+
+
+def providers_with_phone(conn: sqlite3.Connection, *numbers) -> list[sqlite3.Row]:
+    """Карточки каталога с таким телефоном или WhatsApp (см. duplicates.py)."""
+    rows = conn.execute(
+        "SELECT id, name, city, phone, whatsapp FROM providers ORDER BY id"
+    ).fetchall()
+    return cards_with_phone(rows, *numbers)
 
 
 def get_provider(conn: sqlite3.Connection, provider_id: int) -> sqlite3.Row | None:

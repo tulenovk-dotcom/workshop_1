@@ -28,6 +28,13 @@
   </p>
 {% endif %}
 
+{% if repeat_cards %}
+  <p class="notice notice-warn">
+    Возможно, это повтор: такой номер уже есть в каталоге.
+    {% for card in repeat_cards %}<a href="/providers/{{ card.id }}">{{ card.name }}</a>, {{ card.city }}{% if not loop.last %}; {% endif %}{% endfor %}
+  </p>
+{% endif %}
+
 {% if markers %}
   <p class="notice notice-warn">
     В заявке встречаются слова о здоровье: {{ markers|join(', ') }}.

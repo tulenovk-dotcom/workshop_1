@@ -2028,6 +2028,13 @@ input:focus, select:focus, textarea:focus {
 .provider-verified .badge-verified { font-size: 0.86rem; }
 .provider-verified-note { color: var(--muted); font-size: 0.85rem; }
 
+/* Предупреждение в анкете: номер уже есть в каталоге. Без [hidden] блок
+   был бы виден всегда: .field задаёт ему display. */
+.phone-repeat[hidden] { display: none; }
+.phone-repeat p, .phone-repeat ul { margin: 0; }
+.phone-repeat ul { padding-left: 20px; }
+.phone-repeat a { color: inherit; font-weight: var(--w-semibold); text-decoration: underline; }
+
 /* Поле документов в заявке: по желанию, в конце формы. Строка о том,
    что даёт значок, - зелёная, как сам значок. */
 .docs-field .optional { font-weight: var(--w-regular); color: var(--muted); }

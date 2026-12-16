@@ -865,6 +865,7 @@ def render(request: Request, template: str, context: dict) -> HTMLResponse:
         "method_text": lambda row, field="name": localized_field(row, field, lang),
         # Города берутся из справочника, у них тоже пара колонок name/name_kk.
         "city_text": lambda row: localized_field(row, "name", lang),
+        "city_title": lambda name: city_title(name, lang),
         "LANGUAGES": LANGUAGES,
     }
     # Уведомление о тестовом режиме показывается только посетителям: в
@@ -1703,8 +1704,10 @@ def sitemap() -> Response:
 
 # --- Заявки на размещение ---------------------------------------------------
 
-def application_form_context(conn, form: dict, errors: list[str]) -> dict:
+def application_form_context(conn, form: dict, errors: list[str],
+                             repeat_cards=()) -> dict:
     return {
+        "repeat_cards": repeat_cards,
         "methods": offered_methods(crud.list_methods(conn)),
         "form": form,
         "errors": errors,
@@ -1823,6 +1826,32 @@ def application_form(request: Request):
     return render(request, "application_form.html", context)
 
 
+@app.post("/dlya-specialistov/phone-check")
+def application_phone_check(request: Request, phone: str = Form(""),
+                            whatsapp: str = Form("")):
+    """Есть ли в каталоге карточка с таким номером. Спрашивает анкета,
+    пока человек её заполняет.
+
+    Отдаём только то, что и так видно в каталоге: название, город и
+    ссылку. Частота ограничена, как у кнопки телефона, чтобы перебором
+    номеров каталог не собирали.
+    """
+    if not contact_limiter.allow(request_ip(request)):
+        return JSONResponse({"cards": []}, status_code=429)
+    prefix = "/kk" if request_lang(request) == "kk" else ""
+    with db_session() as conn:
+        cards = crud.providers_with_phone(conn, phone, whatsapp)
+    return JSONResponse(
+        {"cards": [
+            {"name": card["name"],
+             "city": city_title(card["city"], request_lang(request)),
+             "url": f"{prefix}/providers/{card['id']}"}
+            for card in cards
+        ]},
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 @app.post("/dlya-specialistov", response_class=HTMLResponse)
 async def application_create(request: Request):
     raw = await request.form()
@@ -1870,8 +1899,18 @@ async def application_create(request: Request):
                 "С одного устройства принимаем не больше трёх заявок в час."
                 " Попробуйте позже или напишите нам другим способом."
             )
+        # Номер уже стоит в карточке каталога - скорее всего, это повтор.
+        # Не запрещаем: у филиала номер бывает общий, для этого галочка.
+        repeat_cards = crud.providers_with_phone(
+            conn, data["phone"], data["whatsapp"]
+        )
+        if repeat_cards and not form.get("repeat_ok"):
+            errors.append(
+                "Этот номер уже есть в каталоге. Посмотрите карточку ниже,"
+                " под номером телефона."
+            )
         if errors:
-            context = application_form_context(conn, form, errors)
+            context = application_form_context(conn, form, errors, repeat_cards)
             return render(request, "application_form.html", context)
 
         data["logo_path"] = store_image(*image) if image else ""
@@ -3496,6 +3535,13 @@ def admin_application_detail(request: Request, application_id: int, paid: str = 
             "methods": application_methods(conn, application),
             "consent": crud.get_consent(conn, "application", application_id),
             "documents": crud.list_application_documents(conn, application_id),
+            # Карточка, созданная по этой же заявке, повтором не считается.
+            "repeat_cards": [
+                card for card in crud.providers_with_phone(
+                    conn, application["phone"], application["whatsapp"]
+                )
+                if card["id"] != application["provider_id"]
+            ],
             "actions": crud.data_actions_for(conn, "application", application_id),
             "markers": health_markers(
                 application["name"], application["comment"], application["address"]
