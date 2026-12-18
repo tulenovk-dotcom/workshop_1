@@ -105,8 +105,16 @@
     if (!fileOf(input) || fileOf(input).size !== blob.size) { throw new Error("replace"); }
   }
 
-  function finish(input) {
-    if (fileOf(input) && totalSize() > TOTAL_MAX) { drop(input, "total"); }
+  // Общий вес считаем, только когда все фото уже уменьшены: иначе снимок,
+  // который ещё сжимается, засчитается целиком и вытеснит соседний.
+  // Убираем самый тяжёлый файл: после сжатия это PDF или GIF.
+  function checkTotal() {
+    while (pending === 0 && totalSize() > TOTAL_MAX) {
+      drop(inputs.reduce(function (heaviest, input) {
+        var size = fileOf(input) ? fileOf(input).size : 0;
+        return size > (fileOf(heaviest) ? fileOf(heaviest).size : 0) ? input : heaviest;
+      }), "total");
+    }
   }
 
   function check(input) {
@@ -116,10 +124,10 @@
     say(input, "");
 
     if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
-      if (file.size > rule.plainMax) { drop(input, "big"); } else { finish(input); }
+      if (file.size > rule.plainMax) { drop(input, "big"); } else { checkTotal(); }
       return;
     }
-    if (file.size <= rule.target) { finish(input); return; }
+    if (file.size <= rule.target) { checkTotal(); return; }
     if (file.size > SOURCE_MAX) { drop(input, "big"); return; }
 
     pending += 1;
@@ -130,11 +138,11 @@
       if (fileOf(input) !== file) { return; }  // успели выбрать другой файл
       replaceFile(input, blob, file.name);
       say(input, "ready");
-      finish(input);
     }).catch(function () {
       if (fileOf(input) === file) { drop(input, "broken"); }
     }).then(function () {
       pending -= 1;
+      checkTotal();
       if (pending === 0 && sendWhenReady) {
         sendWhenReady = false;
         // Файл пришлось убрать - даём прочитать почему, а не отправляем молча.
