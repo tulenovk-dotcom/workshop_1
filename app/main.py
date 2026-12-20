@@ -24,7 +24,7 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import ads, crud, growth, payments, promo, renewal, geo
+from . import ads, card_stats, crud, growth, payments, promo, renewal, geo
 from . import documents as docs
 from .database import DB_PATH, db_session, init_db, read_or_create_secret
 from .notifications import is_configured as telegram_configured, notify_new_application
@@ -272,6 +272,9 @@ def user_agent(request: Request) -> str:
 UNCOUNTED_PREFIXES = (
     "/static", "/admin", "/favicon", "/robots.txt", "/sitemap.xml",
     "/site.webmanifest",
+    # Личная статистика центра: в журнал не пишем - в адресе секретный
+    # код, а заход самого центра не посещение сайта родителем.
+    "/stats/", "/kk/stats/",
 )
 
 # День, в который журнал посещений чистили в последний раз.
@@ -1198,6 +1201,80 @@ def provider_detail(request: Request, provider_id: int, review: str = ""):
     return render(request, "provider.html", context)
 
 
+# --- Личная статистика карточки для центра ---------------------------------
+
+def usual_card_opens(conn, days: int, today: date, born: str) -> float:
+    """Сколько открытий набрала бы за срок обычная карточка без продвижения.
+
+    Та же мерка, что в «Что дало продвижение» на странице оплат: среднее за
+    день по карточкам, за которые не платили, умноженное на число дней,
+    которые эта карточка была на сайте.
+    """
+    starts = crud.provider_start_days(conn)
+    paid_ids = {row["id"] for row in crud.promo_providers(conn)}
+    free_ids = [pid for pid in starts if pid not in paid_ids]
+    window_start = today - timedelta(days=days - 1)
+    rate = promo.usual_per_day(
+        free_ids, crud.provider_card_views(conn, days), starts, window_start, today
+    )
+    return promo.usual_for_days(rate, promo.days_online(born, window_start, today))
+
+
+@app.get("/stats/{token}", response_class=HTMLResponse)
+def card_stats_page(request: Request, token: str, days: str = ""):
+    """Статистика одной карточки по секретной ссылке, без логина.
+
+    На странице только числа этой карточки: ни номеров, ни чужих названий.
+    Правила - в app/card_stats.py.
+    """
+    period = card_stats.clean_days(days)
+    now = datetime.now(KZ_TIME)
+    today = now.date()
+    start = card_stats.period_start(period, now)
+    with db_session() as conn:
+        provider_id = card_stats.provider_id_by_token(conn, token)
+        provider = crud.get_provider(conn, provider_id) if provider_id else None
+        if provider is None:
+            raise HTTPException(status_code=404, detail="Ссылка не найдена")
+        clicks = card_stats.clicks_by_kind(conn, provider_id, start)
+        opens = card_stats.card_opens(conn, provider_id, start)
+        shows = card_stats.promo_shows(conn, provider_id, start)
+        state = card_stats.promo_state(provider["promo_until"], today)
+        usual = 0.0
+        if state["status"] != "none":
+            born = (provider["created_at"] or "")[:10]
+            usual = usual_card_opens(conn, period, today, born)
+    usual_round = int(round(usual))
+    lang = request_lang(request)
+    renew_text = translate(
+        "Здравствуйте! Хочу продлить продвижение карточки «%s» на erekshe.kz.", lang
+    ) % provider["name"]
+    context = {
+        "provider": provider,
+        "token": token,
+        "period": period,
+        "periods": sorted(card_stats.PERIODS),
+        "clicks": clicks,
+        "clicks_total": sum(clicks.values()),
+        "opens": opens,
+        "shows": shows,
+        "promo": state,
+        "promo_until_text": card_stats.date_dots(state["until"]),
+        "left_text": card_stats.left_text(state["left"], lang),
+        "usual_opens": usual_round,
+        "show_usual": usual_round >= 1 and card_stats.worth_comparing(opens, usual),
+        "renew_url": f"{wa_link(ADMIN_PHONE)}?text={quote(renew_text)}",
+        "page_noindex": True,
+    }
+    response = render(request, "card_stats.html", context)
+    # Код в адресе - пропуск. Не отдаём его ни поисковику, ни сайтам, куда
+    # человек уйдёт со страницы, ни общему кэшу.
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 def phone_link(phone: str) -> str:
     """Номер для ссылки tel: - только цифры и плюс в начале."""
     digits = re.sub(r"[^\d+]", "", phone or "")
@@ -1601,6 +1678,9 @@ def robots() -> str:
         # Нажатия на рекламный баннер - по той же причине.
         "Disallow: /ad\n"
         "Disallow: /kk/ad\n"
+        # Личная статистика центров: код в адресе, поисковику там нечего делать.
+        "Disallow: /stats\n"
+        "Disallow: /kk/stats\n"
         f"Sitemap: {SITE_URL}/sitemap.xml\n"
     )
 
@@ -3330,7 +3410,7 @@ async def admin_provider_create(request: Request):
 
 @app.get("/admin/providers/{provider_id}/edit", response_class=HTMLResponse)
 def admin_provider_edit(request: Request, provider_id: int, error_amount: str = "",
-                        doc_error: str = ""):
+                        doc_error: str = "", stats_new: str = ""):
     if guard := require_admin(request):
         return guard
     with db_session() as conn:
@@ -3349,7 +3429,44 @@ def admin_provider_edit(request: Request, provider_id: int, error_amount: str = 
             "today_iso": payments.today_iso(),
             "title": "Редактирование места занятий",
         }
+        context.update(stats_link_context(provider, card_stats.link_token(conn, provider_id)))
+        context["stats_new"] = bool(stats_new)
     return render(request, "admin/provider_form.html", context)
+
+
+STATS_LINK_TEXT = (
+    "Здравствуйте! Это erekshe.kz. Вот ваша личная ссылка, где видно, "
+    "сколько родителей увидели и открыли вашу карточку и сколько нажали "
+    "WhatsApp или телефон:\n{url}\n"
+    "Ссылка только для вас, пожалуйста, не пересылайте её."
+)
+
+
+def stats_link_context(provider, token: str) -> dict:
+    """Ссылка на статистику для админки: адрес и готовое сообщение центру."""
+    if not token:
+        return {"stats_url": "", "stats_wa_url": ""}
+    # На стенде ссылка должна вести на стенд: там своя база и свои коды.
+    stand = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "")
+    base = f"https://{stand}" if stand else SITE_URL
+    url = f"{base}/stats/{token}"
+    wa = renewal.wa_url(provider["whatsapp"], STATS_LINK_TEXT.format(url=url))
+    return {"stats_url": url, "stats_wa_url": wa}
+
+
+@app.post("/admin/providers/{provider_id}/stats-link")
+def admin_stats_link(request: Request, provider_id: int):
+    """Создать ссылку на статистику или сменить её: старая перестаёт работать."""
+    if guard := require_admin(request):
+        return guard
+    with db_session() as conn:
+        if crud.get_provider(conn, provider_id) is None:
+            raise HTTPException(status_code=404, detail="Запись не найдена")
+        card_stats.create_link(conn, provider_id, crud.now_iso())
+    return RedirectResponse(
+        f"/admin/providers/{provider_id}/edit?stats_new=1#stats-link",
+        status_code=REDIRECT,
+    )
 
 
 @app.post("/admin/providers/{provider_id}/edit")

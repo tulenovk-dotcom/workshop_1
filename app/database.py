@@ -314,6 +314,17 @@ CREATE TABLE IF NOT EXISTS card_views_daily (
     PRIMARY KEY (day, provider_id)
 );
 
+-- Личные ссылки на статистику карточки: /stats/<код>. По строке на
+-- карточку. Код длинный и случайный, он и есть пропуск - логина у центров
+-- нет. Сменили ссылку - строка переписывается, старый код больше не
+-- открывается (правила - в app/card_stats.py). Персональных данных здесь
+-- нет.
+CREATE TABLE IF NOT EXISTS stats_links (
+    provider_id INTEGER PRIMARY KEY REFERENCES providers(id) ON DELETE CASCADE,
+    token TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS requests (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,

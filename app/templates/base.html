@@ -15,7 +15,7 @@
       document.documentElement.classList.remove("cards-limited");
     }, 4000);
   </script>
-  {% if NOINDEX %}<meta name="robots" content="noindex, nofollow">{% endif %}
+  {% if NOINDEX or page_noindex %}<meta name="robots" content="noindex, nofollow">{% endif %}
   <title>{% block title %}{{ t('Каталог помощи детям с аутизмом в Казахстане') }}{% endblock %}</title>
   <meta name="description" content="{% block description %}{{ t('Где получить помощь ребёнку с РАС в Казахстане: реабилитационные центры, клиники, частные специалисты, детские сады и школы. У каждого метода указан уровень доказательности.') }}{% endblock %}">
 
