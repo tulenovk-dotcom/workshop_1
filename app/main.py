@@ -35,7 +35,7 @@ from .i18n import (
     localized_field,
     translate,
 )
-from .ratelimit import contact_limiter, stats_miss_limiter
+from .ratelimit import contact_limiter
 from .personal_data import (
     CONSENT_PURPOSES,
     CONSENT_TEXTS,
@@ -1231,15 +1231,10 @@ def card_stats_page(request: Request, token: str, days: str = ""):
     now = datetime.now(KZ_TIME)
     today = now.date()
     start = card_stats.period_start(period, now)
-    # Защита от подбора кода: после десяти промахов адрес ждёт.
-    client_ip = request_ip(request)
-    if stats_miss_limiter.blocked(client_ip):
-        raise HTTPException(status_code=429, detail="Слишком много попыток. Попробуйте позже.")
     with db_session() as conn:
         provider_id = card_stats.provider_id_by_token(conn, token)
         provider = crud.get_provider(conn, provider_id) if provider_id else None
         if provider is None:
-            stats_miss_limiter.allow(client_ip)
             raise HTTPException(status_code=404, detail="Ссылка не найдена")
         clicks = card_stats.clicks_by_kind(conn, provider_id, start)
         opens = card_stats.card_opens(conn, provider_id, start)

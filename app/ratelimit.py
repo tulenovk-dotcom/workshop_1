@@ -43,13 +43,6 @@ class RateLimiter:
                 self._forget_old(now)
             return True
 
-    def blocked(self, key: str) -> bool:
-        """Упёрся ли адрес в лимит. Само обращение не отмечается."""
-        now = self._clock()
-        with self._lock:
-            recent = [t for t in self._hits.get(key, []) if now - t < self.window]
-            return len(recent) >= self.max_hits
-
     def _forget_old(self, now: float) -> None:
         # Чтобы память не росла: адреса без свежих обращений выбрасываем.
         stale = [k for k, v in self._hits.items() if not v or now - v[-1] >= self.window]
@@ -58,12 +51,3 @@ class RateLimiter:
 
 
 contact_limiter = RateLimiter(CONTACT_MAX_HITS, CONTACT_WINDOW_SECONDS)
-
-
-# Неудачные попытки открыть личную статистику (/stats/<код>) с неверным
-# кодом. Центр ошибается разве что раз-другой, а подбор кода - это сотни
-# попыток. После 10 промахов за 10 минут адрес получает отказ на любую
-# ссылку статистики до конца окна.
-STATS_MISS_WINDOW_SECONDS = 600
-STATS_MISS_MAX = 10
-stats_miss_limiter = RateLimiter(STATS_MISS_MAX, STATS_MISS_WINDOW_SECONDS)

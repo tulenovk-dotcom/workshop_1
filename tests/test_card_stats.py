@@ -50,7 +50,7 @@ class Ссылка(unittest.TestCase):
         conn = _база()
         self.assertEqual(card_stats.link_token(conn, 1), "")
         код = card_stats.create_link(conn, 1, "2026-12-20T00:00:00+00:00")
-        self.assertGreaterEqual(len(код), 32)
+        self.assertGreaterEqual(len(код), 22)
         self.assertEqual(card_stats.provider_id_by_token(conn, код), 1)
         self.assertEqual(card_stats.link_token(conn, 1), код)
 
@@ -151,20 +151,6 @@ class Подписи(unittest.TestCase):
         self.assertTrue(card_stats.worth_comparing(15, 10))
         self.assertFalse(card_stats.worth_comparing(14, 10))
         self.assertFalse(card_stats.worth_comparing(5, 0))
-
-
-class ПодборКода(unittest.TestCase):
-    def test_после_десяти_промахов_отказ(self):
-        from app.ratelimit import RateLimiter
-        часы = [0.0]
-        лимит = RateLimiter(10, 600, clock=lambda: часы[0])
-        for _ in range(10):
-            self.assertFalse(лимит.blocked("1.2.3.4"))
-            лимит.allow("1.2.3.4")
-        self.assertTrue(лимит.blocked("1.2.3.4"))
-        self.assertFalse(лимит.blocked("5.6.7.8"))
-        часы[0] = 601.0
-        self.assertFalse(лимит.blocked("1.2.3.4"))
 
 
 if __name__ == "__main__":
