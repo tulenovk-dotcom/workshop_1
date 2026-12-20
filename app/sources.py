@@ -170,7 +170,12 @@ def detect(
                 own.add(mine[4:] if mine.startswith("www.") else mine)
             ref_source = INTERNAL if host in own else _host_source(host)
 
-    if utm_source:
+    if ref_source == INTERNAL:
+        # Переход со своей же страницы - даже если в адресе осталась метка
+        # (вернулись «назад» на страницу, куда пришли по ссылке): человек
+        # уже пришёл, второй раз его не считаем.
+        source = INTERNAL
+    elif utm_source:
         source = utm_source
     elif ref_source:
         source = ref_source

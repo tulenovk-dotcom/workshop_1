@@ -97,6 +97,12 @@ class ОпределениеИсточника(unittest.TestCase):
             sources.INTERNAL,
         )
 
+    def test_метка_при_переходе_внутри_сайта_не_считается(self):
+        итог = sources.detect(
+            "https://erekshe.kz/methods", {"utm_source": "threads"}
+        )
+        self.assertEqual(итог["source"], sources.INTERNAL)
+
     def test_без_ссылки(self):
         self.assertEqual(sources.detect("", {})["source"], sources.DIRECT)
 

@@ -1068,7 +1068,8 @@ def traffic_campaigns(conn: sqlite3.Connection, days: int) -> list[sqlite3.Row]:
         "SELECT utm_source, utm_medium, utm_campaign,"
         " COUNT(DISTINCT ip) AS people, COUNT(*) AS visits"
         " FROM visit_log"
-        " WHERE is_bot = 0 AND utm_source != '' AND created_at >= ?"
+        " WHERE is_bot = 0 AND utm_source != '' AND source != 'internal'"
+        " AND created_at >= ?"
         " GROUP BY utm_source, utm_medium, utm_campaign"
         " ORDER BY people DESC, visits DESC",
         (visit_log_since(days),),
