@@ -1022,7 +1022,9 @@ def record_page_view(
     )
 
 
-def traffic_sources(conn: sqlite3.Connection, days: int) -> list[dict]:
+def traffic_sources(
+    conn: sqlite3.Connection, days: int, day: date | None = None
+) -> list[dict]:
     """Откуда пришли люди за период: по строке на источник.
 
     «Человек» - адрес, а источником человека считается его первый приход
@@ -1031,10 +1033,11 @@ def traffic_sources(conn: sqlite3.Connection, days: int) -> list[dict]:
     Переходы по страницам самого сайта приходом не считаются, роботы -
     тоже. Записи до 20.12.2026 без источника в таблицу не попадают.
     """
-    since = visit_log_since(days)
+    bounds = visit_log_range(days, day)
     entries = (
         "SELECT ip, source, created_at FROM visit_log"
-        " WHERE is_bot = 0 AND source NOT IN ('', 'internal') AND created_at >= ?"
+        " WHERE is_bot = 0 AND source NOT IN ('', 'internal')"
+        " AND created_at >= ? AND created_at < ?"
     )
     people = {
         row["source"]: row["n"]
@@ -1044,14 +1047,14 @@ def traffic_sources(conn: sqlite3.Connection, days: int) -> list[dict]:
             f"SELECT source, COUNT(*) AS n FROM ("
             f" SELECT ip, source, MIN(created_at) FROM ({entries}) GROUP BY ip"
             f") GROUP BY source",
-            (since,),
+            bounds,
         )
     }
     visits = {
         row["source"]: row["n"]
         for row in conn.execute(
             f"SELECT source, COUNT(*) AS n FROM ({entries}) GROUP BY source",
-            (since,),
+            bounds,
         )
     }
     rows = [
@@ -1062,17 +1065,19 @@ def traffic_sources(conn: sqlite3.Connection, days: int) -> list[dict]:
     return rows
 
 
-def traffic_campaigns(conn: sqlite3.Connection, days: int) -> list[sqlite3.Row]:
+def traffic_campaigns(
+    conn: sqlite3.Connection, days: int, day: date | None = None
+) -> list[sqlite3.Row]:
     """Приходы по ссылкам с метками: какая именно ссылка сработала."""
     return conn.execute(
         "SELECT utm_source, utm_medium, utm_campaign,"
         " COUNT(DISTINCT ip) AS people, COUNT(*) AS visits"
         " FROM visit_log"
         " WHERE is_bot = 0 AND utm_source != '' AND source != 'internal'"
-        " AND created_at >= ?"
+        " AND created_at >= ? AND created_at < ?"
         " GROUP BY utm_source, utm_medium, utm_campaign"
         " ORDER BY people DESC, visits DESC",
-        (visit_log_since(days),),
+        visit_log_range(days, day),
     ).fetchall()
 
 

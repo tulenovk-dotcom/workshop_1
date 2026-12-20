@@ -10,6 +10,7 @@
     python3 -m unittest discover tests
 """
 
+import __future__
 import ast
 import sqlite3
 import sys
@@ -29,7 +30,11 @@ def _функции(файл, имена, окружение):
         if isinstance(узел, ast.FunctionDef) and узел.name in имена
     ]
     модуль = ast.Module(body=узлы, type_ignores=[])
-    exec(compile(модуль, файл, "exec"), окружение)
+    # Записи типов вида `date | None` старый Python (3.9) при определении
+    # функции не понимает - откладываем их, как `from __future__ import
+    # annotations`.
+    флаги = __future__.annotations.compiler_flag
+    exec(compile(модуль, файл, "exec", flags=флаги), окружение)
     return окружение
 
 
@@ -135,7 +140,8 @@ class ТаблицаОткудаПришли(unittest.TestCase):
         self.ф = _функции(
             "crud.py",
             {"traffic_sources", "traffic_campaigns", "traffic_sources_started"},
-            {"sqlite3": sqlite3, "visit_log_since": lambda days: "2026-12-01"},
+            {"sqlite3": sqlite3, "date": __import__("datetime").date,
+             "visit_log_range": lambda days, day=None: ("2026-12-01", "2099-01-01")},
         )
 
     def записать(self, ip, время, источник, бот=0, метка="", кампания=""):

@@ -99,6 +99,8 @@
     открытиями прошло больше {{ gap_minutes }} минут, считается новый визит.
     Админка, картинки и поисковые роботы в счёт не идут.</p>
 
+  {% include "admin/_sources.html" %}
+
   {% if rows %}
     {% if geo_available %}
       {% if geo_stale_days %}

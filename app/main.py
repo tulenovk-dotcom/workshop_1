@@ -2364,41 +2364,11 @@ def admin_stats(request: Request, days: int = 30):
     return render(request, "admin/stats.html", context)
 
 
-# Сроки для таблицы «Откуда пришли». Дольше журнала не бывает.
-SOURCE_PERIODS = ((7, "7 дней"), (30, "30 дней"))
-
-
-@app.get("/admin/sources", response_class=HTMLResponse)
-def admin_sources(request: Request, days: int = 7):
-    """Откуда пришли посетители: поисковики, соцсети, ссылки с метками.
-
-    Здесь только числа по источникам, без адресов посетителей.
-    """
-    if guard := require_admin(request):
-        return guard
-    if days not in {period for period, _ in SOURCE_PERIODS}:
-        days = 7
-    with db_session() as conn:
-        rows = crud.traffic_sources(conn, days)
-        campaigns = crud.traffic_campaigns(conn, days)
-        started = crud.traffic_sources_started(conn)
-    for row in rows:
-        row["label"] = sources.label(row["source"])
-    return render(
-        request,
-        "admin/sources.html",
-        {
-            "days": days,
-            "periods": SOURCE_PERIODS,
-            "rows": rows,
-            "people_total": sum(row["people"] for row in rows),
-            "visits_total": sum(row["visits"] for row in rows),
-            "max_people": max((row["people"] for row in rows), default=0),
-            "campaigns": campaigns,
-            "started": started,
-            "source_label": sources.label,
-        },
-    )
+@app.get("/admin/sources")
+def admin_sources(days: int = 7):
+    """Прежний адрес таблицы «Откуда пришли»: теперь она на «Посетителях»."""
+    days = days if days in {period for period, _ in VISITOR_PERIODS} else 7
+    return RedirectResponse(f"/admin/visitors?days={days}#sources", status_code=REDIRECT)
 
 
 # Сроки, за которые можно смотреть посетителей. Дольше журнала не бывает:
@@ -2476,6 +2446,18 @@ def admin_visitors(
             # Сколько адресов отсеяно как роботы. Без этой строки непонятно,
             # куда делись заходы, которые видно в журнале сервера.
             context["bots_count"] = crud.bots_count(conn, days, day)
+            # Откуда пришли: поисковики, соцсети, ссылки с метками.
+            source_rows = crud.traffic_sources(conn, days, day)
+            for row in source_rows:
+                row["label"] = sources.label(row["source"])
+            context["sources"] = source_rows
+            context["sources_people"] = sum(r["people"] for r in source_rows)
+            context["sources_max"] = max(
+                (r["people"] for r in source_rows), default=0
+            )
+            context["campaigns"] = crud.traffic_campaigns(conn, days, day)
+            context["sources_started"] = crud.traffic_sources_started(conn)
+            context["source_label"] = sources.label
     context["geo_status"] = geo.status()
     context["geo_available"] = context["geo_status"] == "ok"
     age = geo.database_age_days()
