@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+
+{% block title %}Админка - откуда пришли{% endblock %}
+
+{% block content %}
+<h1>Откуда пришли</h1>
+{% include "admin/_nav.html" %}
+
+<nav class="stat-periods">
+  {% for period, label in periods %}
+    {% if period == days %}
+      <span class="stat-period stat-period-current">{{ label }}</span>
+    {% else %}
+      <a class="stat-period" href="/admin/sources?days={{ period }}">{{ label }}</a>
+    {% endif %}
+  {% endfor %}
+</nav>
+
+{% if rows %}
+  <section class="stat-strip">
+    <p class="stat-figure">
+      <span class="stat-num">{{ people_total }}</span>
+      <span class="stat-label">человек пришли за {{ days }} дней</span>
+    </p>
+    <p class="stat-figure">
+      <span class="stat-num">{{ visits_total }}</span>
+      <span class="stat-label">заходов с учётом повторных</span>
+    </p>
+  </section>
+
+  <div class="table-wrap">
+    <table class="admin-table stat-table">
+      <thead>
+        <tr>
+          <th>Откуда</th>
+          <th class="stat-col-bar">Доля</th>
+          <th class="stat-col-num">Человек</th>
+          <th class="stat-col-num">Заходов</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr>
+            <td>{{ row.label }}</td>
+            <td class="stat-col-bar">{{ ui.stat_bar(row.people, max_people) }}</td>
+            <td class="stat-col-num">{{ row.people }}</td>
+            <td class="stat-col-num">{{ row.visits }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <p class="hint">Человек считается один раз, по первому приходу за период:
+    пришёл из Google, а потом открыл сайт из закладки - он в строке Google.
+    В «Заходах» каждый приход, и повторные тоже. Переходы по страницам
+    сайта и роботы не считаются.</p>
+{% else %}
+  <p class="empty">За {{ days }} дней приходов с известным источником нет.
+    {% if not started %}Источник начал записываться только с этой версии
+    сайта: первые строки появятся после первых посетителей.{% endif %}</p>
+{% endif %}
+
+<h2>По ссылкам с метками</h2>
+
+{% if campaigns %}
+  <div class="table-wrap">
+    <table class="admin-table stat-table">
+      <thead>
+        <tr>
+          <th>Источник</th>
+          <th>Где стояла ссылка</th>
+          <th>Кампания</th>
+          <th class="stat-col-num">Человек</th>
+          <th class="stat-col-num">Заходов</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in campaigns %}
+          <tr>
+            <td>{{ source_label(row.utm_source) }}</td>
+            <td>{{ row.utm_medium or '-' }}</td>
+            <td>{{ row.utm_campaign or '-' }}</td>
+            <td class="stat-col-num">{{ row.people }}</td>
+            <td class="stat-col-num">{{ row.visits }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <p class="empty">По ссылкам с метками за {{ days }} дней никто не приходил.
+    Метка - это хвост вида <code>?utm_source=threads&amp;utm_campaign=tulenov_k</code>
+    в конце ссылки на сайт.</p>
+{% endif %}
+
+<p class="hint">WhatsApp не сообщает сайту, откуда человек перешёл, поэтому
+  без метки такой приход попадает в «Без ссылки». Чтобы видеть WhatsApp
+  отдельно, ставьте в рассылках ссылки с меткой.
+  {% if started %}Источник записывается с {{ started|local_date }}; более
+  ранние посещения в таблицу не входят.{% endif %}</p>
+{% endblock %}

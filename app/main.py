@@ -24,7 +24,7 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import ads, crud, growth, payments, promo, renewal, geo
+from . import ads, crud, growth, payments, promo, renewal, geo, sources
 from . import documents as docs
 from .database import DB_PATH, db_session, init_db, read_or_create_secret
 from .notifications import is_configured as telegram_configured, notify_new_application
@@ -368,6 +368,12 @@ async def count_visit(request: Request, call_next):
                 agent,
                 device_from_agent(agent),
                 is_bot,
+                sources.detect(
+                    request.headers.get("referer", ""),
+                    dict(request.query_params),
+                    agent,
+                    request.headers.get("host", ""),
+                ),
             )
             # Чистка журнала - раз в сутки, при первом посещении нового дня.
             # Отдельного планировщика в проекте нет, а привязка к запуску
@@ -2356,6 +2362,43 @@ def admin_stats(request: Request, days: int = 30):
     context["max_method"] = max((row["n"] for row in methods), default=0)
     context["max_rating"] = max(ratings.values(), default=0)
     return render(request, "admin/stats.html", context)
+
+
+# Сроки для таблицы «Откуда пришли». Дольше журнала не бывает.
+SOURCE_PERIODS = ((7, "7 дней"), (30, "30 дней"))
+
+
+@app.get("/admin/sources", response_class=HTMLResponse)
+def admin_sources(request: Request, days: int = 7):
+    """Откуда пришли посетители: поисковики, соцсети, ссылки с метками.
+
+    Здесь только числа по источникам, без адресов посетителей.
+    """
+    if guard := require_admin(request):
+        return guard
+    if days not in {period for period, _ in SOURCE_PERIODS}:
+        days = 7
+    with db_session() as conn:
+        rows = crud.traffic_sources(conn, days)
+        campaigns = crud.traffic_campaigns(conn, days)
+        started = crud.traffic_sources_started(conn)
+    for row in rows:
+        row["label"] = sources.label(row["source"])
+    return render(
+        request,
+        "admin/sources.html",
+        {
+            "days": days,
+            "periods": SOURCE_PERIODS,
+            "rows": rows,
+            "people_total": sum(row["people"] for row in rows),
+            "visits_total": sum(row["visits"] for row in rows),
+            "max_people": max((row["people"] for row in rows), default=0),
+            "campaigns": campaigns,
+            "started": started,
+            "source_label": sources.label,
+        },
+    )
 
 
 # Сроки, за которые можно смотреть посетителей. Дольше журнала не бывает:

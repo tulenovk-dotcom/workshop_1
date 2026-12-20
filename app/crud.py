@@ -987,8 +987,12 @@ def record_page_view(
     agent: str,
     device: str,
     is_bot: bool = False,
+    origin: dict | None = None,
 ) -> None:
     """Запись в журнал посещений: адрес, время, страница, браузер.
+
+    `origin` - откуда пришли, словарь из `sources.detect`: источник, имя
+    сайта, с которого перешли, и метки из ссылки.
 
     Роботы тоже записываются, но с пометкой `is_bot`. Выбрасывать их сразу
     было бы хуже: ошибку в отсеве тогда не разобрать и не откатить - живой
@@ -997,11 +1001,86 @@ def record_page_view(
     В отличие от счётчика по дням, здесь лежат персональные данные. Записи
     удаляются через VISIT_LOG_DAYS дней - см. cleanup_visit_log.
     """
+    origin = origin or {}
     conn.execute(
-        "INSERT INTO visit_log (ip, created_at, path, user_agent, device, is_bot)"
-        " VALUES (?, ?, ?, ?, ?, ?)",
-        (ip[:64], now_iso(), path[:300], agent[:300], device[:20], int(is_bot)),
+        "INSERT INTO visit_log (ip, created_at, path, user_agent, device, is_bot,"
+        " source, ref_host, utm_source, utm_medium, utm_campaign)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            ip[:64],
+            now_iso(),
+            path[:300],
+            agent[:300],
+            device[:20],
+            int(is_bot),
+            origin.get("source", "")[:60],
+            origin.get("ref_host", "")[:100],
+            origin.get("utm_source", "")[:60],
+            origin.get("utm_medium", "")[:60],
+            origin.get("utm_campaign", "")[:60],
+        ),
     )
+
+
+def traffic_sources(conn: sqlite3.Connection, days: int) -> list[dict]:
+    """Откуда пришли люди за период: по строке на источник.
+
+    «Человек» - адрес, а источником человека считается его первый приход
+    за период: пришёл из Google, а назавтра из закладки - он в строке
+    Google. «Заходов» - все приходы с этого источника, включая повторные.
+    Переходы по страницам самого сайта приходом не считаются, роботы -
+    тоже. Записи до 20.12.2026 без источника в таблицу не попадают.
+    """
+    since = visit_log_since(days)
+    entries = (
+        "SELECT ip, source, created_at FROM visit_log"
+        " WHERE is_bot = 0 AND source NOT IN ('', 'internal') AND created_at >= ?"
+    )
+    people = {
+        row["source"]: row["n"]
+        for row in conn.execute(
+            # У SQLite столбец рядом с MIN() берётся из той же строки, где
+            # минимум, - то есть источник самого первого прихода.
+            f"SELECT source, COUNT(*) AS n FROM ("
+            f" SELECT ip, source, MIN(created_at) FROM ({entries}) GROUP BY ip"
+            f") GROUP BY source",
+            (since,),
+        )
+    }
+    visits = {
+        row["source"]: row["n"]
+        for row in conn.execute(
+            f"SELECT source, COUNT(*) AS n FROM ({entries}) GROUP BY source",
+            (since,),
+        )
+    }
+    rows = [
+        {"source": source, "people": people.get(source, 0), "visits": n}
+        for source, n in visits.items()
+    ]
+    rows.sort(key=lambda row: (-row["people"], -row["visits"], row["source"]))
+    return rows
+
+
+def traffic_campaigns(conn: sqlite3.Connection, days: int) -> list[sqlite3.Row]:
+    """Приходы по ссылкам с метками: какая именно ссылка сработала."""
+    return conn.execute(
+        "SELECT utm_source, utm_medium, utm_campaign,"
+        " COUNT(DISTINCT ip) AS people, COUNT(*) AS visits"
+        " FROM visit_log"
+        " WHERE is_bot = 0 AND utm_source != '' AND created_at >= ?"
+        " GROUP BY utm_source, utm_medium, utm_campaign"
+        " ORDER BY people DESC, visits DESC",
+        (visit_log_since(days),),
+    ).fetchall()
+
+
+def traffic_sources_started(conn: sqlite3.Connection) -> str:
+    """Время первой записи с источником - с него таблица что-то знает."""
+    row = conn.execute(
+        "SELECT MIN(created_at) AS t FROM visit_log WHERE source != ''"
+    ).fetchone()
+    return row["t"] or ""
 
 
 def cleanup_visit_log(conn: sqlite3.Connection) -> int:

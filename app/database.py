@@ -182,7 +182,17 @@ CREATE TABLE IF NOT EXISTS visit_log (
     device TEXT NOT NULL DEFAULT '',
     -- Роботы не выбрасываются, а помечаются: ошибку в отсеве тогда можно
     -- разобрать и откатить, а не обнаружить по пропавшим записям.
-    is_bot INTEGER NOT NULL DEFAULT 0
+    is_bot INTEGER NOT NULL DEFAULT 0,
+    -- Откуда пришли (app/sources.py): google, instagram, direct и т.д.;
+    -- internal - переход между страницами самого сайта; пусто - запись
+    -- сделана до 20.12.2026, когда источник ещё не записывался.
+    source TEXT NOT NULL DEFAULT '',
+    -- Имя сайта, с которого перешли (google.com), без остального адреса.
+    ref_host TEXT NOT NULL DEFAULT '',
+    -- Метки из ссылки, если были: utm_source, utm_medium, utm_campaign.
+    utm_source TEXT NOT NULL DEFAULT '',
+    utm_medium TEXT NOT NULL DEFAULT '',
+    utm_campaign TEXT NOT NULL DEFAULT ''
 );
 
 -- Переходы по кнопкам связи: сколько раз из карточки ушли в WhatsApp,
@@ -484,6 +494,14 @@ def migrate_visit_log_columns(conn: sqlite3.Connection) -> None:
         conn.execute(
             "ALTER TABLE visit_log ADD COLUMN is_bot INTEGER NOT NULL DEFAULT 0"
         )
+    # Источник посещения (с 20.12.2026). Старые записи остаются с пустым
+    # источником: откуда они пришли, уже не узнать, и в таблицу «Откуда
+    # пришли» они не попадают.
+    for name in ("source", "ref_host", "utm_source", "utm_medium", "utm_campaign"):
+        if name not in columns:
+            conn.execute(
+                f"ALTER TABLE visit_log ADD COLUMN {name} TEXT NOT NULL DEFAULT ''"
+            )
 
 
 def migrate_application_columns(conn: sqlite3.Connection) -> None:
