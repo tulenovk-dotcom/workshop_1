@@ -389,36 +389,6 @@
     </div>
   </form>
 </section>
-
-{#- Личная ссылка на статистику: центр смотрит свои числа без логина.
-    Правила - в app/card_stats.py. -#}
-<section class="docs-admin" id="stats-link">
-  <h2>Ссылка со статистикой для центра</h2>
-  <p class="hint">По ссылке центр видит только свои числа: показы наверху
-    каталога, открытия карточки, нажатия WhatsApp, телефона, Instagram и
-    сайта за 7 и 30 дней, и до какого числа идёт продвижение. Логин не нужен.</p>
-  {% if stats_url %}
-    {% if stats_new %}<p class="notice notice-ok">Новая ссылка готова. Прежняя, если была, больше не открывается.</p>{% endif %}
-    <div class="field">
-      <label for="stats_url">Ссылка</label>
-      <input type="text" id="stats_url" value="{{ stats_url }}" readonly>
-    </div>
-    <div class="filter-actions">
-      {% if stats_wa_url %}
-        <a class="btn btn-primary btn-small" href="{{ stats_wa_url }}" target="_blank" rel="noopener noreferrer">Отправить центру в WhatsApp</a>
-      {% endif %}
-      <a class="btn btn-small" href="{{ stats_url }}" target="_blank" rel="noopener noreferrer">Открыть</a>
-      <form method="post" action="/admin/providers/{{ provider.id }}/stats-link">
-        <button type="submit" class="btn btn-danger btn-small">Сменить ссылку</button>
-      </form>
-    </div>
-    <p class="hint">«Сменить ссылку» нужна, если ссылка попала к чужим людям: старая сразу перестанет открываться.</p>
-  {% else %}
-    <form method="post" action="/admin/providers/{{ provider.id }}/stats-link">
-      <button type="submit" class="btn btn-primary btn-small">Создать ссылку</button>
-    </form>
-  {% endif %}
-</section>
 {% endif %}
 <script src="{{ static_url('admin-geocode.js') }}" defer></script>
 {% endblock %}
