@@ -274,3 +274,58 @@ class VerifiedRotationTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FreshPromoTest(unittest.TestCase):
+    """Новая карточка с продвижением первые три часа стоит первой."""
+
+    def found(self, started, count=12, paid_ids=(2, 5, 7), fresh_id=9):
+        data = rows(count, paid_ids=tuple(paid_ids) + (fresh_id,))
+        for r in data:
+            r["promo_started_at"] = started if r["id"] == fresh_id else ""
+        return data
+
+    def test_pervaya_tri_chasa(self):
+        start = MOMENT.astimezone(promo.timezone.utc) - timedelta(hours=2)
+        block, rest = promo.split(self.found(start.isoformat()), MOMENT)
+        self.assertEqual(block[0]["id"], 9)
+        self.assertEqual(len(block), 4)
+        self.assertNotIn(9, [r["id"] for r in rest])
+
+    def test_cherez_tri_chasa_v_obshchey_ocheredi(self):
+        start = MOMENT - timedelta(hours=3, minutes=1)
+        firsts = set()
+        for h in range(24):
+            moment = MOMENT.replace(hour=0) + timedelta(hours=h + 24)
+            firsts.add(promo.split(self.found(start.isoformat()), moment)[0][0]["id"])
+        self.assertEqual(firsts, {2, 5, 7, 9})
+
+    def test_svezhaya_v_bloke_dazhe_esli_oplativshih_mnogo(self):
+        start = (MOMENT - timedelta(minutes=10)).isoformat()
+        data = self.found(start, count=20, paid_ids=(1, 2, 3, 4, 5, 6, 7, 8))
+        for h in range(3):
+            block, _ = promo.split(data, MOMENT + timedelta(minutes=h * 20))
+            self.assertEqual(block[0]["id"], 9)
+            self.assertEqual(len(block), promo.BLOCK_SIZE)
+            self.assertEqual(len({r["id"] for r in block}), promo.BLOCK_SIZE)
+
+    def test_dve_novye_vyshe_pozdnyaya(self):
+        data = rows(10, paid_ids=(3, 4, 6))
+        for r in data:
+            r["promo_started_at"] = ""
+        data[2]["promo_started_at"] = (MOMENT - timedelta(hours=1)).isoformat()
+        data[3]["promo_started_at"] = (MOMENT - timedelta(minutes=5)).isoformat()
+        block, _ = promo.split(data, MOMENT)
+        self.assertEqual([r["id"] for r in block[:2]], [4, 3])
+
+    def test_neoplachennaya_ne_vstaet(self):
+        data = rows(5, paid_ids=())
+        data[0]["promo_started_at"] = MOMENT.isoformat()
+        block, rest = promo.split(data, MOMENT)
+        self.assertEqual(block, [])
+
+    def test_bez_vremeni_po_grinvichu(self):
+        """Время в базе пишется по Гринвичу без пояса тоже понимается."""
+        utc = (MOMENT - timedelta(hours=1)).astimezone(promo.timezone.utc)
+        row = {"promo_started_at": utc.replace(tzinfo=None).isoformat()}
+        self.assertTrue(promo.is_fresh(row, MOMENT))

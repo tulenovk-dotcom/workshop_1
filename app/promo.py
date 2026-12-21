@@ -24,6 +24,11 @@
 - карточки с проверенными документами без продвижения стоят первыми в
   обычном списке и тоже меняются местами по кругу раз в три часа: иначе
   первой всегда была бы одна и та же (решение владельца, 16.12.2026);
+- новая карточка с продвижением первые три часа стоит в блоке первой, а
+  потом встаёт в общую очередь (решение владельца, 21.12.2026). «Новая» -
+  та, у которой продвижения не было или оно кончилось, а теперь оплачено.
+  Продление действующего срока часы не перезапускает. Если новых
+  несколько, выше та, что оплачена позже;
 - кто сейчас не в блоке, остаётся в обычном списке на своём месте. Из
   списка в блок карточка не копируется, а переносится: дважды на одной
   странице её быть не должно.
@@ -32,7 +37,7 @@
 на сайте не совпадало бы с «сегодня» у администратора.
 """
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from math import gcd
 
 from .timeutil import KZ_TIME
@@ -43,6 +48,9 @@ BLOCK_SIZE = 5
 
 # Через сколько часов карточки в блоке меняются местами.
 SHIFT_HOURS = 3
+
+# Сколько часов новая карточка с продвижением стоит в блоке первой.
+FRESH_HOURS = 3
 
 
 def now_local() -> datetime:
@@ -57,6 +65,32 @@ def is_paid(row, today: str) -> bool:
     except (IndexError, KeyError, TypeError):
         return False
     return bool(until) and until >= today
+
+
+def started_at(row):
+    """Когда у карточки началось продвижение. None - неизвестно."""
+    try:
+        text = (row["promo_started_at"] or "").strip()
+    except (IndexError, KeyError, TypeError):
+        return None
+    if not text:
+        return None
+    try:
+        moment = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment
+
+
+def is_fresh(row, moment: datetime) -> bool:
+    """Продвижение началось меньше трёх часов назад."""
+    start = started_at(row)
+    if start is None:
+        return False
+    age = moment - start
+    return timedelta(0) <= age < timedelta(hours=FRESH_HOURS)
 
 
 def order_step(moment: datetime) -> int:
@@ -137,20 +171,33 @@ def split(rows, moment: datetime = None, keep_pinned: bool = False):
     if not paid:
         return [], rotate_verified(rows, moment, keep_pinned)
 
-    if len(paid) <= BLOCK_SIZE:
+    # Новые с продвижением - первыми, свежие выше. Остальные места блока
+    # делятся по обычной очереди среди прочих оплативших.
+    fresh = sorted(
+        (r for r in paid if is_fresh(r, moment)),
+        key=lambda r: (started_at(r), r["id"]),
+        reverse=True,
+    )[:BLOCK_SIZE]
+    fresh_ids = {r["id"] for r in fresh}
+    paid = [r for r in paid if r["id"] not in fresh_ids]
+    room = BLOCK_SIZE - len(fresh)
+
+    if not paid or room == 0:
+        block = list(fresh)
+    elif len(paid) <= room:
         # Все оплатившие помещаются в блок, и выбирать не из кого. Но
         # первое место в блоке видно лучше остальных, поэтому порядок
         # сдвигается по кругу раз в три часа: иначе один купивший стоял
         # бы первым всегда, а другой - никогда.
         paid = sorted(paid, key=lambda r: r["id"])
         start = order_step(moment) % len(paid)
-        block = [paid[(start + i) % len(paid)] for i in range(len(paid))]
+        block = fresh + [paid[(start + i) % len(paid)] for i in range(len(paid))]
     else:
         paid = sorted(paid, key=lambda r: r["id"])
         # Час даёт сдвиг на одного, сутки - ещё на одного сверх часов.
         step = moment.date().toordinal() * 25 + moment.hour
         start = step % len(paid)
-        block = [paid[(start + i) % len(paid)] for i in range(BLOCK_SIZE)]
+        block = fresh + [paid[(start + i) % len(paid)] for i in range(room)]
 
     chosen = {r["id"] for r in block}
     rest = [r for r in rows if r["id"] not in chosen]

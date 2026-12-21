@@ -67,6 +67,9 @@ CREATE TABLE IF NOT EXISTS providers (
     -- повторы о продлении прекращаются (app/renewal.py).
     promo_replied_for TEXT NOT NULL DEFAULT '',
     promo_replied_at TEXT NOT NULL DEFAULT '',
+    -- Когда началось нынешнее продвижение (по Гринвичу). Первые три часа
+    -- новая платная карточка стоит в блоке первой (app/promo.py).
+    promo_started_at TEXT NOT NULL DEFAULT '',
     lat REAL,
     lng REAL,
     created_at TEXT NOT NULL,
@@ -563,7 +566,7 @@ def migrate_provider_columns(conn: sqlite3.Connection) -> None:
     # Отметка «предупредил о продлении». Пустая у существующих записей:
     # значит, о сроке ещё не говорили, и напоминание покажется.
     for name in ("promo_notified_for", "promo_notified_at",
-                 "promo_replied_for", "promo_replied_at"):
+                 "promo_replied_for", "promo_replied_at", "promo_started_at"):
         if name not in columns:
             conn.execute(
                 f"ALTER TABLE providers ADD COLUMN {name} TEXT NOT NULL DEFAULT ''"

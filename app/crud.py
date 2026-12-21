@@ -1745,6 +1745,14 @@ def set_promo_until(conn: sqlite3.Connection, provider_id: int, until: str) -> N
     )
 
 
+def mark_promo_started(conn: sqlite3.Connection, provider_id: int) -> None:
+    """Отметить, что у карточки только что началось продвижение."""
+    conn.execute(
+        "UPDATE providers SET promo_started_at = ? WHERE id = ?",
+        (now_iso(), provider_id),
+    )
+
+
 def mark_promo_notified(conn: sqlite3.Connection, provider_id: int) -> None:
     """Отметить, что о нынешнем сроке предупредили. Запоминается сам срок:
     после продления отметка перестаёт совпадать и напоминание вернётся."""

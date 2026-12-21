@@ -2853,7 +2853,23 @@ def record_promo_payment(
     })
     until = max(current, period_until)
     crud.set_promo_until(conn, provider["id"], until)
+    if promo_starts(current, until):
+        crud.mark_promo_started(conn, provider["id"])
     return payment_id, until
+
+
+def promo_starts(old_until, new_until) -> bool:
+    """Начинается ли продвижение заново, а не продлевается.
+
+    Новое - когда раньше срока не было или он уже кончился, а новый ещё
+    идёт. Тогда карточка три часа стоит в блоке первой.
+    """
+    today = payments.today_local()
+    old_day = payments.parse_day((old_until or "").strip())
+    new_day = payments.parse_day((new_until or "").strip())
+    if new_day is None or new_day < today:
+        return False
+    return old_day is None or old_day < today
 
 
 def record_manual_promo(conn, provider_id: int, old_until, new_until: str,
@@ -2867,6 +2883,8 @@ def record_manual_promo(conn, provider_id: int, old_until, new_until: str,
     plan = manual_promo_plan(start, until)
     old_day = payments.parse_day((old_until or "").strip())
     note = "срок поставлен в карточке"
+    if promo_starts(old_until, new_until):
+        crud.mark_promo_started(conn, provider_id)
     if old_day:
         note += " (было до %s)" % old_day.strftime("%d.%m.%Y")
     return crud.create_promo_payment(conn, {
