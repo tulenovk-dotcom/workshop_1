@@ -2,6 +2,7 @@ import sqlite3
 from datetime import date, datetime, timedelta, timezone
 
 from .duplicates import cards_with_phone
+from .sources import NOT_ARRIVALS
 
 PROVIDER_FIELDS = (
     "provider_type",
@@ -1026,10 +1027,14 @@ def record_page_view(
     )
 
 
+# Источники, которые приходом не считаются, - готовым куском запроса.
+_NOT_ARRIVALS_SQL = ", ".join("?" for _ in NOT_ARRIVALS)
+
+
 def traffic_sources(
-    conn: sqlite3.Connection, days: int, day: date | None = None
+    conn: sqlite3.Connection, bounds: tuple[str, str]
 ) -> list[dict]:
-    """Откуда пришли люди за период: по строке на источник.
+    """Откуда пришли люди за период: по строке на источник, по журналу.
 
     «Человек» - адрес, а источником человека считается его первый приход
     за период: пришёл из Google, а назавтра из закладки - он в строке
@@ -1037,12 +1042,12 @@ def traffic_sources(
     Переходы по страницам самого сайта приходом не считаются, роботы -
     тоже. Записи до 20.12.2026 без источника в таблицу не попадают.
     """
-    bounds = visit_log_range(days, day)
     entries = (
         "SELECT ip, source, created_at FROM visit_log"
-        " WHERE is_bot = 0 AND source NOT IN ('', 'internal')"
+        f" WHERE is_bot = 0 AND source NOT IN ({_NOT_ARRIVALS_SQL})"
         " AND created_at >= ? AND created_at < ?"
     )
+    args = (*NOT_ARRIVALS, *bounds)
     people = {
         row["source"]: row["n"]
         for row in conn.execute(
@@ -1051,46 +1056,173 @@ def traffic_sources(
             f"SELECT source, COUNT(*) AS n FROM ("
             f" SELECT ip, source, MIN(created_at) FROM ({entries}) GROUP BY ip"
             f") GROUP BY source",
-            bounds,
+            args,
         )
     }
     visits = {
         row["source"]: row["n"]
         for row in conn.execute(
             f"SELECT source, COUNT(*) AS n FROM ({entries}) GROUP BY source",
-            bounds,
+            args,
         )
     }
-    rows = [
+    return [
         {"source": source, "people": people.get(source, 0), "visits": n}
         for source, n in visits.items()
     ]
-    rows.sort(key=lambda row: (-row["people"], -row["visits"], row["source"]))
-    return rows
 
 
 def traffic_campaigns(
-    conn: sqlite3.Connection, days: int, day: date | None = None
-) -> list[sqlite3.Row]:
+    conn: sqlite3.Connection, bounds: tuple[str, str]
+) -> list[dict]:
     """Приходы по ссылкам с метками: какая именно ссылка сработала."""
-    return conn.execute(
+    rows = conn.execute(
         "SELECT utm_source, utm_medium, utm_campaign,"
         " COUNT(DISTINCT ip) AS people, COUNT(*) AS visits"
         " FROM visit_log"
         " WHERE is_bot = 0 AND utm_source != '' AND source != 'internal'"
         " AND created_at >= ? AND created_at < ?"
-        " GROUP BY utm_source, utm_medium, utm_campaign"
-        " ORDER BY people DESC, visits DESC",
-        visit_log_range(days, day),
-    ).fetchall()
+        " GROUP BY utm_source, utm_medium, utm_campaign",
+        bounds,
+    )
+    return [dict(row) for row in rows]
 
 
-def traffic_sources_started(conn: sqlite3.Connection) -> str:
-    """Время первой записи с источником - с него таблица что-то знает."""
+def rollup_traffic(conn: sqlite3.Connection, today: str | None = None) -> int:
+    """Записать итоги «Откуда пришли» по завершённым дням.
+
+    Правила те же, что у rollup_card_views: сегодня не берём, уже
+    записанные дни не трогаем, вызывать до чистки журнала. Возвращает,
+    сколько строк добавлено.
+    """
+    today = today or visit_day()
+    sources_added = conn.execute(
+        f"""
+        INSERT INTO traffic_sources_daily (day, source, people, visits)
+        WITH entries AS (
+          SELECT substr(datetime(created_at, '+5 hours'), 1, 10) AS day,
+                 ip, source, created_at
+            FROM visit_log
+           WHERE is_bot = 0 AND source NOT IN ({_NOT_ARRIVALS_SQL})
+        ),
+        arrivals AS (
+          SELECT day, ip, source, MIN(created_at)
+            FROM entries GROUP BY day, ip
+        ),
+        people AS (
+          SELECT day, source, COUNT(*) AS n FROM arrivals GROUP BY day, source
+        )
+        SELECT e.day, e.source, COALESCE(MAX(p.n), 0), COUNT(*)
+          FROM entries e
+          LEFT JOIN people p ON p.day = e.day AND p.source = e.source
+         WHERE e.day < ?
+         GROUP BY e.day, e.source
+        ON CONFLICT(day, source) DO NOTHING
+        """,
+        (*NOT_ARRIVALS, today),
+    ).rowcount
+    campaigns_added = conn.execute(
+        """
+        INSERT INTO traffic_campaigns_daily
+               (day, utm_source, utm_medium, utm_campaign, people, visits)
+        SELECT substr(datetime(created_at, '+5 hours'), 1, 10) AS day,
+               utm_source, utm_medium, utm_campaign,
+               COUNT(DISTINCT ip), COUNT(*)
+          FROM visit_log
+         WHERE is_bot = 0 AND utm_source != '' AND source != 'internal'
+         GROUP BY day, utm_source, utm_medium, utm_campaign
+        HAVING day < ?
+        ON CONFLICT(day, utm_source, utm_medium, utm_campaign) DO NOTHING
+        """,
+        (today,),
+    ).rowcount
+    return max(sources_added, 0) + max(campaigns_added, 0)
+
+
+def traffic_started(conn: sqlite3.Connection) -> date | None:
+    """Первый день, за который известны источники. None - таких ещё нет."""
     row = conn.execute(
-        "SELECT MIN(created_at) AS t FROM visit_log WHERE source != ''"
+        "SELECT MIN(day) AS day FROM ("
+        " SELECT MIN(day) AS day FROM traffic_sources_daily"
+        " UNION ALL"
+        " SELECT substr(datetime(MIN(created_at), '+5 hours'), 1, 10)"
+        " FROM visit_log WHERE source != '')"
     ).fetchone()
-    return row["t"] or ""
+    return date.fromisoformat(row["day"]) if row["day"] else None
+
+
+def days_range(first: date, last: date) -> tuple[str, str]:
+    """Границы для журнала: с полуночи `first` до конца суток `last`."""
+    return visit_log_range(1, first)[0], visit_log_range(1, last)[1]
+
+
+def traffic_report(
+    conn: sqlite3.Connection, first: date, last: date, today: date
+) -> dict:
+    """«Откуда пришли» за любые дни, с `first` по `last` включительно.
+
+    Пока период помещается в журнал, считаем по журналу: там один человек
+    за весь период считается один раз. Если период длиннее, складываем
+    дневные итоги, и тогда человек, приходивший в разные дни, посчитан в
+    каждом из них, - `by_days` говорит странице предупредить об этом.
+    """
+    started = traffic_started(conn)
+    # До начала учёта данных нет - из-за пустых дней точный счёт не бросаем.
+    begin = max(first, started) if started else first
+    by_days = begin < today - timedelta(days=VISIT_LOG_DAYS - 1)
+    if not by_days:
+        source_rows = traffic_sources(conn, days_range(begin, last))
+        campaign_rows = traffic_campaigns(conn, days_range(begin, last))
+    else:
+        span = (begin.isoformat(), last.isoformat())
+        source_rows = [
+            dict(row) for row in conn.execute(
+                "SELECT source, people, visits FROM traffic_sources_daily"
+                " WHERE day >= ? AND day <= ?", span)
+        ]
+        campaign_rows = [
+            dict(row) for row in conn.execute(
+                "SELECT utm_source, utm_medium, utm_campaign, people, visits"
+                " FROM traffic_campaigns_daily WHERE day >= ? AND day <= ?", span)
+        ]
+        # Итогов за сегодня ещё нет, а сразу после полуночи может не быть и
+        # за вчера: дни после последнего записанного берём из журнала.
+        row = conn.execute(
+            "SELECT MAX(day) AS day FROM traffic_sources_daily"
+        ).fetchone()
+        fresh = begin
+        if row["day"]:
+            fresh = max(begin, date.fromisoformat(row["day"]) + timedelta(days=1))
+        while fresh <= last:
+            source_rows += traffic_sources(conn, days_range(fresh, fresh))
+            campaign_rows += traffic_campaigns(conn, days_range(fresh, fresh))
+            fresh += timedelta(days=1)
+    return {
+        "started": started,
+        "first": begin,
+        "by_days": by_days,
+        "sources": _sum_traffic(source_rows, ("source",)),
+        "campaigns": _sum_traffic(
+            campaign_rows, ("utm_source", "utm_medium", "utm_campaign")
+        ),
+    }
+
+
+def _sum_traffic(rows: list[dict], keys: tuple[str, ...]) -> list[dict]:
+    """Сложить строки с одинаковым ключом, самые людные сверху."""
+    totals: dict[tuple, dict] = {}
+    for row in rows:
+        key = tuple(row[name] for name in keys)
+        total = totals.setdefault(
+            key, {**dict(zip(keys, key)), "people": 0, "visits": 0}
+        )
+        total["people"] += row["people"]
+        total["visits"] += row["visits"]
+    return sorted(
+        totals.values(),
+        key=lambda row: (-row["people"], -row["visits"],
+                         *(row[name] for name in keys)),
+    )
 
 
 def cleanup_visit_log(conn: sqlite3.Connection) -> int:

@@ -15,12 +15,14 @@ import ast
 import sqlite3
 import sys
 import unittest
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 КОРЕНЬ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(КОРЕНЬ))
 
 from app import sources  # noqa: E402
+from app.timeutil import KZ_TIME  # noqa: E402
 
 
 def _функции(файл, имена, окружение):
@@ -139,9 +141,13 @@ class ТаблицаОткудаПришли(unittest.TestCase):
         self.conn.executescript(_схема["INDEXES"])
         self.ф = _функции(
             "crud.py",
-            {"traffic_sources", "traffic_campaigns", "traffic_sources_started"},
-            {"sqlite3": sqlite3, "date": __import__("datetime").date,
-             "visit_log_range": lambda days, day=None: ("2026-12-01", "2099-01-01")},
+            {"traffic_sources", "traffic_campaigns", "traffic_started",
+             "rollup_traffic", "traffic_report", "_sum_traffic", "days_range",
+             "visit_log_range", "visit_log_since"},
+            {"sqlite3": sqlite3, "date": date, "datetime": datetime,
+             "timedelta": timedelta, "timezone": timezone, "KZ_TIME": KZ_TIME,
+             "VISIT_LOG_DAYS": 30, "NOT_ARRIVALS": sources.NOT_ARRIVALS,
+             "_NOT_ARRIVALS_SQL": ", ".join("?" for _ in sources.NOT_ARRIVALS)},
         )
 
     def записать(self, ip, время, источник, бот=0, метка="", кампания=""):
@@ -161,22 +167,74 @@ class ТаблицаОткудаПришли(unittest.TestCase):
         self.записать("4.4.4.4", "2026-12-11T09:00:00+00:00", "")  # до учёта
         self.записать("5.5.5.5", "2026-11-01T09:00:00+00:00", "yandex")  # давно
 
-        строки = {r["source"]: r for r in self.ф["traffic_sources"](self.conn, 7)}
+        период = ("2026-12-01", "2099-01-01")
+        строки = {r["source"]: r for r in self.ф["traffic_sources"](self.conn, период)}
         self.assertEqual(set(строки), {"google", "direct", "threads"})
         self.assertEqual(строки["google"]["people"], 1)
         self.assertEqual(строки["google"]["visits"], 1)
         self.assertEqual(строки["direct"]["people"], 0)
         self.assertEqual(строки["direct"]["visits"], 1)
 
-        кампании = self.ф["traffic_campaigns"](self.conn, 7)
+        кампании = self.ф["traffic_campaigns"](self.conn, период)
         self.assertEqual(len(кампании), 1)
         self.assertEqual(кампании[0]["utm_campaign"], "tulenov_k")
         self.assertEqual(кампании[0]["people"], 1)
 
         self.assertEqual(
-            self.ф["traffic_sources_started"](self.conn),
-            "2026-11-01T09:00:00+00:00",
+            self.ф["traffic_started"](self.conn), date(2026, 11, 1)
         )
+
+    def отчёт(self, с, по, сегодня):
+        итог = self.ф["traffic_report"](self.conn, с, по, сегодня)
+        люди = {r["source"]: (r["people"], r["visits"]) for r in итог["sources"]}
+        return итог, люди
+
+    def test_адрес_сервера_не_источник(self):
+        self.записать("1.1.1.1", "2026-12-21T09:00:00+00:00", "212.116.233.87")
+        self.assertEqual(self.ф["traffic_sources"](
+            self.conn, ("2026-12-01", "2099-01-01")), [])
+        self.assertEqual(
+            sources.detect("http://212.116.233.87/", {})["source"],
+            sources.INTERNAL,
+        )
+
+    def test_итоги_переживают_чистку_журнала(self):
+        # 20:00 по Гринвичу - это уже 21 декабря в Казахстане.
+        self.записать("1.1.1.1", "2026-12-20T10:00:00+00:00", "google")
+        self.записать("1.1.1.1", "2026-12-20T11:00:00+00:00", "direct")
+        self.записать("1.1.1.1", "2026-12-20T20:00:00+00:00", "google")
+        self.записать("2.2.2.2", "2026-12-20T10:00:00+00:00", "threads",
+                      метка="threads", кампания="official")
+        self.записать("3.3.3.3", "2026-12-20T10:00:00+00:00", "google", бот=1)
+        self.записать("4.4.4.4", "2026-12-22T05:00:00+00:00", "google")
+        self.assertEqual(self.ф["rollup_traffic"](self.conn, "2026-12-22"), 5)
+        self.assertEqual(self.ф["rollup_traffic"](self.conn, "2026-12-22"), 0)
+
+        # Пока всё в журнале, год считается точно: человек один раз.
+        итог, люди = self.отчёт(
+            date(2025, 12, 23), date(2026, 12, 22), date(2026, 12, 22))
+        self.assertFalse(итог["by_days"])
+        self.assertEqual(люди, {"google": (2, 3), "threads": (1, 1),
+                                "direct": (0, 1)})
+
+        # Прошло два месяца, журнал пуст, итоги остались; сегодняшний день
+        # досчитывается по журналу.
+        self.conn.execute("DELETE FROM visit_log")
+        self.записать("5.5.5.5", "2027-02-20T05:00:00+00:00", "google")
+        итог, люди = self.отчёт(
+            date(2026, 11, 23), date(2027, 2, 20), date(2027, 2, 20))
+        self.assertTrue(итог["by_days"])
+        self.assertEqual(итог["started"], date(2026, 12, 20))
+        self.assertEqual(люди, {"google": (3, 3), "threads": (1, 1),
+                                "direct": (0, 1)})
+        self.assertEqual(итог["campaigns"], [
+            {"utm_source": "threads", "utm_medium": "",
+             "utm_campaign": "official", "people": 1, "visits": 1}])
+
+        # Свои даты действительно сужают выборку.
+        _, люди = self.отчёт(
+            date(2026, 12, 21), date(2026, 12, 21), date(2027, 2, 20))
+        self.assertEqual(люди, {"google": (1, 1)})
 
 
 class МиграцияЖурнала(unittest.TestCase):

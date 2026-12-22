@@ -384,6 +384,7 @@ async def count_visit(request: Request, call_next):
                 # потом чистка: иначе удалённые записи унесли бы с собой
                 # дни, которых в своде ещё нет.
                 rolled = crud.rollup_card_views(conn, day)
+                crud.rollup_traffic(conn, day)
                 if rolled:
                     log.info("Дней в своде открытий прибавилось: %s", rolled)
                 removed = crud.cleanup_visit_log(conn)
@@ -703,6 +704,7 @@ def on_startup() -> None:
         # Свод открытий считается до чистки: журнал сейчас поредеет, а свод
         # должен успеть забрать из него завершённые дни.
         rolled = crud.rollup_card_views(conn)
+        crud.rollup_traffic(conn)
         # Журнал посещений чистится и при запуске, и раз в сутки из счётчика:
         # если сайт долго не перезапускали, срок хранения всё равно соблюдён.
         removed = crud.cleanup_visit_log(conn)
@@ -2387,16 +2389,31 @@ def admin_sources(days: int = 7):
 # записи старше VISIT_LOG_DAYS удаляются.
 VISITOR_PERIODS = ((1, "Сегодня"), (7, "7 дней"), (30, "30 дней"))
 
+# Длинные сроки только для таблицы «Откуда пришли»: её дневные итоги
+# хранятся без адресов и не удаляются (crud.rollup_traffic).
+SOURCE_PERIODS = ((90, "90 дней"), (365, "Год"))
+
 
 @app.get("/admin/visitors", response_class=HTMLResponse)
 def admin_visitors(
-    request: Request, days: int = 7, ip: str = "", date: str = "", bots: int = 0
+    request: Request,
+    days: int = 7,
+    ip: str = "",
+    date: str = "",
+    bots: int = 0,
+    src: int = 0,
+    src_from: str = "",
+    src_to: str = "",
 ):
     """Уникальные посетители за период или за конкретную дату, по адресам.
 
     Дата (`?date=2026-10-10`) берётся по времени Казахстана: с полуночи до
     полуночи. Дальше срока хранения журнала выбирать нет смысла - тех
     записей уже нет, поэтому поле ограничено этим сроком.
+
+    У таблицы «Откуда пришли» может быть свой, более длинный срок: `src`
+    (90 или 365 дней) либо свои даты `src_from` и `src_to`. Без них она
+    показывает то же, что вся страница.
 
     Здесь видны персональные данные, поэтому страница закрытая, как и вся
     админка. Записи старше срока хранения сюда не попадают - их уже нет.
@@ -2459,17 +2476,34 @@ def admin_visitors(
             # куда делись заходы, которые видно в журнале сервера.
             context["bots_count"] = crud.bots_count(conn, days, day)
             # Откуда пришли: поисковики, соцсети, ссылки с метками.
-            source_rows = crud.traffic_sources(conn, days, day)
-            for row in source_rows:
+            if src not in {period for period, _ in SOURCE_PERIODS}:
+                src = 0
+            span, src_error = parse_source_span(src_from, src_to, today)
+            if span:
+                src = 0
+                first, last = span
+            elif src:
+                first, last = today - timedelta(days=src - 1), today
+            elif day:
+                first, last = day, day
+            else:
+                first, last = today - timedelta(days=days - 1), today
+            report = crud.traffic_report(conn, first, last, today)
+            for row in report["sources"]:
                 row["label"] = sources.label(row["source"])
-            context["sources"] = source_rows
-            context["sources_people"] = sum(r["people"] for r in source_rows)
+            context["traffic"] = report
             context["sources_max"] = max(
-                (r["people"] for r in source_rows), default=0
+                (r["people"] for r in report["sources"]), default=0
             )
-            context["campaigns"] = crud.traffic_campaigns(conn, days, day)
-            context["sources_started"] = crud.traffic_sources_started(conn)
             context["source_label"] = sources.label
+            context["source_periods"] = SOURCE_PERIODS
+            context["src"] = src
+            context["src_span"] = span
+            context["src_last"] = last
+            context["src_error"] = src_error
+            context["page_label"] = (
+                f"{day:%d.%m.%Y}" if day else dict(VISITOR_PERIODS)[days]
+            )
     context["geo_status"] = geo.status()
     context["geo_available"] = context["geo_status"] == "ok"
     age = geo.database_age_days()
@@ -2487,6 +2521,26 @@ def parse_visit_day(value: str, oldest: date, newest: date) -> date | None:
     except ValueError:
         return None
     return day if oldest <= day <= newest else None
+
+
+def parse_source_span(
+    first: str, last: str, today: date
+) -> tuple[tuple[date, date] | None, str]:
+    """Свои даты таблицы «Откуда пришли»: (с какого по какой день, ошибка).
+
+    Нижней границы нет: за дни до начала учёта таблица просто пуста, и
+    подпись под ней говорит, с какого дня есть данные.
+    """
+    if not first and not last:
+        return None, ""
+    try:
+        begin = date.fromisoformat(first.strip())
+        end = min(date.fromisoformat(last.strip()), today)
+    except ValueError:
+        return None, "Укажите обе даты: с какого и по какой день."
+    if begin > end:
+        return None, "Первая дата должна быть не позже второй и не позже сегодня."
+    return (begin, end), ""
 
 
 # Сроки, за которые можно смотреть переходы. Сами переходы не стареют,

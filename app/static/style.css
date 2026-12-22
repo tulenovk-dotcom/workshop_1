@@ -2662,6 +2662,8 @@ tr[hidden] { display: none; }
 /* «Откуда пришли» на странице посетителей: источники (app/sources.py). */
 .visitor-sources { margin: 8px 0 24px; }
 .visitor-sources h3 { margin-top: 20px; }
+/* Длинная ссылка-пример на телефоне переносится, а не раздвигает страницу. */
+.visitor-sources code { overflow-wrap: anywhere; }
 
 /* «Откуда заходят» на странице посетителей: свёрнутый блок, у которого
    заголовок раздела и есть кнопка раскрытия. Рядом с заголовком - доля
@@ -2712,6 +2714,7 @@ tr[hidden] { display: none; }
 
 .visitor-date {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }

@@ -335,6 +335,30 @@ CREATE TABLE IF NOT EXISTS card_views_daily (
     PRIMARY KEY (day, provider_id)
 );
 
+-- Дневные итоги «Откуда пришли»: день, источник, сколько человек и заходов.
+-- Нужны по той же причине, что и card_views_daily: журнал посещений живёт
+-- тридцать дней, а источники хочется сравнивать за квартал и за год. Здесь
+-- только числа, без адресов, поэтому срока хранения нет.
+CREATE TABLE IF NOT EXISTS traffic_sources_daily (
+    day TEXT NOT NULL,
+    source TEXT NOT NULL,
+    people INTEGER NOT NULL DEFAULT 0,
+    visits INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, source)
+);
+
+-- То же по ссылкам с метками. Отдельно от источников: там человек считается
+-- по первому приходу за день, а здесь - в каждой ссылке, по которой пришёл.
+CREATE TABLE IF NOT EXISTS traffic_campaigns_daily (
+    day TEXT NOT NULL,
+    utm_source TEXT NOT NULL,
+    utm_medium TEXT NOT NULL,
+    utm_campaign TEXT NOT NULL,
+    people INTEGER NOT NULL DEFAULT 0,
+    visits INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, utm_source, utm_medium, utm_campaign)
+);
+
 CREATE TABLE IF NOT EXISTS requests (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,

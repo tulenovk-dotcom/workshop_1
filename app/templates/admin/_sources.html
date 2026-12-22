@@ -1,9 +1,51 @@
-{#- Откуда пришли: источники посетителей за тот же период или дату, что и
-    вся страница «Посетители». Только числа, без адресов. #}
+{#- Откуда пришли: источники посетителей. По умолчанию за тот же период или
+    дату, что и вся страница «Посетители»; длинный срок и свои даты есть
+    только у этого блока. Только числа, без адресов. #}
 <section id="sources" class="visitor-sources">
   <h2>Откуда пришли</h2>
 
-  {% if sources %}
+  <div class="visitor-scope">
+    <nav class="stat-periods" aria-label="Срок таблицы «Откуда пришли»">
+      {% if not src and not src_span %}
+        <span class="stat-period stat-period-current">{{ page_label }}</span>
+      {% else %}
+        <a class="stat-period" href="/admin/visitors?{{ scope_query }}#sources">{{ page_label }}</a>
+      {% endif %}
+      {% for period, label in source_periods %}
+        {% if period == src %}
+          <span class="stat-period stat-period-current">{{ label }}</span>
+        {% else %}
+          <a class="stat-period" href="/admin/visitors?{{ scope_query }}&src={{ period }}#sources">{{ label }}</a>
+        {% endif %}
+      {% endfor %}
+    </nav>
+
+    <form class="visitor-date" method="get" action="/admin/visitors#sources">
+      <label for="src-from">С</label>
+      <input type="date" id="src-from" name="src_from" required
+             value="{{ src_span[0].isoformat() if src_span else '' }}"
+             {% if traffic.started %}min="{{ traffic.started.isoformat() }}"{% endif %} max="{{ date_max }}">
+      <label for="src-to">по</label>
+      <input type="date" id="src-to" name="src_to" required
+             value="{{ src_span[1].isoformat() if src_span else '' }}"
+             {% if traffic.started %}min="{{ traffic.started.isoformat() }}"{% endif %} max="{{ date_max }}">
+      {% if day %}<input type="hidden" name="date" value="{{ day.isoformat() }}">
+      {% else %}<input type="hidden" name="days" value="{{ days }}">{% endif %}
+      {% if show_bots %}<input type="hidden" name="bots" value="1">{% endif %}
+      <button class="btn btn-small" type="submit">Показать</button>
+    </form>
+  </div>
+
+  {% if src_error %}
+    <p class="notice notice-warn">{{ src_error }}</p>
+  {% endif %}
+
+  {% if traffic.sources %}
+    {% if src or src_span %}
+      <p class="hint">С {{ traffic.first.strftime('%d.%m.%Y') }} по
+        {{ src_last.strftime('%d.%m.%Y') }}. Остальная страница показывает
+        свой срок: {{ page_label|lower }}.</p>
+    {% endif %}
     <div class="table-wrap">
       <table class="admin-table stat-table">
         <thead>
@@ -15,7 +57,7 @@
           </tr>
         </thead>
         <tbody>
-          {% for row in sources %}
+          {% for row in traffic.sources %}
             <tr>
               <td>{{ row.label }}</td>
               <td class="stat-col-bar">{{ ui.stat_bar(row.people, sources_max) }}</td>
@@ -26,17 +68,18 @@
         </tbody>
       </table>
     </div>
-    <p class="hint">Человек считается один раз, по первому приходу за
-      {% if day %}эту дату{% else %}период{% endif %}: пришёл из Google, а
-      потом открыл сайт из закладки - он в строке Google. В «Заходах» каждый
-      приход, и повторные тоже. Переходы по страницам сайта и роботы не
-      считаются.</p>
+    <p class="hint">{% if traffic.by_days %}За такой срок складываются
+      итоги по дням: кто приходил в разные дни, посчитан в каждом из них.
+      Внутри дня человек считается один раз, по первому приходу.
+      {%- else %}Человек считается один раз, по первому приходу за выбранное
+      время: пришёл из Google, а потом открыл сайт из закладки - он в строке
+      Google.{% endif %} В «Заходах» каждый приход, и повторные тоже.
+      Переходы по страницам сайта и роботы не считаются.</p>
   {% else %}
-    <p class="empty">За {% if day %}эту дату{% else %}этот период{% endif %}
-      приходов с известным источником нет.</p>
+    <p class="empty">За это время приходов с известным источником нет.</p>
   {% endif %}
 
-  {% if campaigns %}
+  {% if traffic.campaigns %}
     <h3>По ссылкам с метками</h3>
     <div class="table-wrap">
       <table class="admin-table stat-table">
@@ -50,7 +93,7 @@
           </tr>
         </thead>
         <tbody>
-          {% for row in campaigns %}
+          {% for row in traffic.campaigns %}
             <tr>
               <td>{{ source_label(row.utm_source) }}</td>
               <td>{{ row.utm_medium or '-' }}</td>
@@ -68,7 +111,8 @@
     без метки такой приход попадает в «Без ссылки». Чтобы видеть WhatsApp
     отдельно, ставьте в рассылках ссылки с меткой вида
     <code>?utm_source=whatsapp&amp;utm_campaign=otchet_centram</code>.
-    {% if sources_started %}Источник записывается с
-    {{ sources_started|local_date }}; более ранние посещения сюда не
-    входят.{% endif %}</p>
+    {% if traffic.started %}Источник записывается с
+    {{ traffic.started.strftime('%d.%m.%Y') }}; более ранние посещения сюда
+    не входят. Итоги по дням хранятся без срока, адресов посетителей в них
+    нет.{% endif %}</p>
 </section>
