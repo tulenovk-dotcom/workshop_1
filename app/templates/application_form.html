@@ -228,51 +228,50 @@
   <div class="field">
     <label for="age_from">{{ t('Возраст детей от') }}</label>
     <input type="number" id="age_from" name="age_from" min="0" max="18"
-           placeholder="2"
            value="{{ form.age_from or '' }}">
   </div>
 
   <div class="field">
     <label for="age_to">{{ t('Возраст детей до') }}</label>
     <input type="number" id="age_to" name="age_to" min="0" max="18"
-           placeholder="7"
            value="{{ form.age_to or '' }}">
   </div>
 
-  {# Подсказка стоит до полей: по одним «от» и «до» непонятно, что это
-     границы цены и что вторую можно не заполнять. #}
-  <p class="hint field-wide price-hint"><span class="except-doctor">{{ t('Можно указать цену за занятие, за месяц или обе.') }}</span>
-    {{ t('Если цена одна, заполните только «от». Если цены разные, укажите самую низкую и самую высокую.') }}</p>
-
+  {# Видны только две цены. Верхняя граница нужна немногим, а четыре поля
+     цены подряд путали: она спрятана в «Указать диапазон цен» и открыта
+     сразу, если уже заполнена. Серых примеров в ценах и возрасте нет:
+     цифры в пустом поле принимали за введённые. #}
   <div class="field">
-    <label class="except-doctor" for="price_from">{{ t('Стоимость занятия от, ₸') }}</label>
-    <label class="only-doctor" for="price_from">{{ t('Стоимость приёма от, ₸') }}</label>
+    <label class="except-doctor" for="price_from">{{ t('Цена за занятие, ₸') }}</label>
+    <label class="only-doctor" for="price_from">{{ t('Цена приёма, ₸') }}</label>
     <input type="number" id="price_from" name="price_from" min="0" step="500"
-           placeholder="5000"
            value="{{ form.price_from or '' }}">
   </div>
 
-  <div class="field">
-    <label class="except-doctor" for="price_to">{{ t('Стоимость занятия до, ₸') }}</label>
-    <label class="only-doctor" for="price_to">{{ t('Стоимость приёма до, ₸') }}</label>
-    <input type="number" id="price_to" name="price_to" min="0" step="500"
-           placeholder="15000"
-           value="{{ form.price_to or '' }}">
-  </div>
-
   <div class="field except-doctor">
-    <label for="price_month_from">{{ t('Стоимость за месяц от, ₸') }}</label>
+    <label for="price_month_from">{{ t('Цена за месяц, ₸') }}</label>
     <input type="number" id="price_month_from" name="price_month_from" min="0" step="500"
-           placeholder="100000"
            value="{{ form.price_month_from or '' }}">
   </div>
 
-  <div class="field except-doctor">
-    <label for="price_month_to">{{ t('Стоимость за месяц до, ₸') }}</label>
-    <input type="number" id="price_month_to" name="price_month_to" min="0" step="500"
-           placeholder="150000"
-           value="{{ form.price_month_to or '' }}">
-  </div>
+  <p class="hint field-wide price-hint except-doctor">{{ t('Заполните одну цену или обе.') }}</p>
+
+  <details class="field-wide price-range"{% if form.price_to or form.price_month_to %} open{% endif %}>
+    <summary>{{ t('Указать диапазон цен') }}</summary>
+    <div class="price-range-fields">
+      <div class="field">
+        <label class="except-doctor" for="price_to">{{ t('Самая высокая цена за занятие, ₸') }}</label>
+        <label class="only-doctor" for="price_to">{{ t('Самая высокая цена приёма, ₸') }}</label>
+        <input type="number" id="price_to" name="price_to" min="0" step="500"
+               value="{{ form.price_to or '' }}">
+      </div>
+      <div class="field except-doctor">
+        <label for="price_month_to">{{ t('Самая высокая цена за месяц, ₸') }}</label>
+        <input type="number" id="price_month_to" name="price_month_to" min="0" step="500"
+               value="{{ form.price_month_to or '' }}">
+      </div>
+    </div>
+  </details>
 
   <div class="field field-wide pricing-free">
     <label class="switch-row">
