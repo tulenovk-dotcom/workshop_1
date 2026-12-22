@@ -239,6 +239,11 @@
            value="{{ form.age_to or '' }}">
   </div>
 
+  {# Подсказка стоит до полей: по одним «от» и «до» непонятно, что это
+     границы цены и что вторую можно не заполнять. #}
+  <p class="hint field-wide price-hint"><span class="except-doctor">{{ t('Можно указать цену за занятие, за месяц или обе.') }}</span>
+    {{ t('Если цена одна, заполните только «от». Если цены разные, укажите самую низкую и самую высокую.') }}</p>
+
   <div class="field">
     <label class="except-doctor" for="price_from">{{ t('Стоимость занятия от, ₸') }}</label>
     <label class="only-doctor" for="price_from">{{ t('Стоимость приёма от, ₸') }}</label>
@@ -268,8 +273,6 @@
            placeholder="150000"
            value="{{ form.price_month_to or '' }}">
   </div>
-
-  <p class="hint field-wide price-hint except-doctor">{{ t('Можно указать цену за занятие, за месяц или обе.') }}</p>
 
   <div class="field field-wide pricing-free">
     <label class="switch-row">
