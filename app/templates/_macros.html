@@ -32,15 +32,23 @@
     <svg class="badge-verified-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3.2 8.6l3 3 6.6-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>{{ t('Документы проверены') }}</span>
 {%- endmacro %}
 
+{# Одна сумма или «от–до». Пусто, если не указано ни то ни другое. #}
+{% macro price_range(low, high) -%}
+  {% if low and high and low != high %}{{ low|price }}–{{ high|price }} ₸
+  {%- elif low or high %}{{ (low or high)|price }} ₸
+  {%- endif %}
+{%- endmacro %}
+
+{# Цена за занятие и за месяц - каждая своей строкой, если указаны обе. #}
 {% macro price_line(provider) %}
   {% if provider.pricing == 'free' %}
     {{ t('Бесплатно') }}
-  {% elif provider.price_from and provider.price_to and provider.price_from != provider.price_to %}
-    {{ provider.price_from|price }}–{{ provider.price_to|price }} ₸ {{ t('за занятие') }}
-  {% elif provider.price_from or provider.price_to %}
-    {{ (provider.price_from or provider.price_to)|price }} ₸ {{ t('за занятие') }}
   {% else %}
-    {{ t('Цена не указана') }}
+    {% set lesson = price_range(provider.price_from, provider.price_to) %}
+    {% set month = price_range(provider.price_month_from, provider.price_month_to) %}
+    {% if lesson %}<span class="price-row">{{ lesson }} {{ t('за занятие') }}</span>{% endif %}
+    {% if month %}<span class="price-row">{{ month }} {{ t('за месяц') }}</span>{% endif %}
+    {% if not lesson and not month %}{{ t('Цена не указана') }}{% endif %}
   {% endif %}
 {% endmacro %}
 

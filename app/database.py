@@ -50,6 +50,10 @@ CREATE TABLE IF NOT EXISTS providers (
     age_to INTEGER,
     price_from INTEGER,
     price_to INTEGER,
+    -- Цена абонемента за месяц. Отдельно от цены за занятие: место может
+    -- указать одну из них или обе.
+    price_month_from INTEGER,
+    price_month_to INTEGER,
     pricing TEXT NOT NULL DEFAULT 'paid',
     has_state_funding INTEGER NOT NULL DEFAULT 0,
     description TEXT NOT NULL DEFAULT '',
@@ -115,6 +119,10 @@ CREATE TABLE IF NOT EXISTS applications (
     age_to INTEGER,
     price_from INTEGER,
     price_to INTEGER,
+    -- Цена абонемента за месяц. Отдельно от цены за занятие: место может
+    -- указать одну из них или обе.
+    price_month_from INTEGER,
+    price_month_to INTEGER,
     pricing TEXT NOT NULL DEFAULT 'paid',
     link TEXT NOT NULL DEFAULT '',
     contact_person TEXT NOT NULL,
@@ -531,6 +539,18 @@ def migrate_application_columns(conn: sqlite3.Connection) -> None:
         )
 
 
+def migrate_month_price(conn: sqlite3.Connection) -> None:
+    """Цена за месяц у карточек и заявок, заведённых до её появления.
+
+    Остаётся пустой: прежняя цена была за занятие, угадывать месячную нельзя.
+    """
+    for table in ("providers", "applications"):
+        columns = table_columns(conn, table)
+        for name in ("price_month_from", "price_month_to"):
+            if name not in columns:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} INTEGER")
+
+
 def migrate_request_columns(conn: sqlite3.Connection) -> None:
     """Выбор «что нужно сделать» у обращения по персональным данным.
 
@@ -631,6 +651,7 @@ def init_db() -> None:
         migrate_visit_log_columns(conn)
         migrate_provider_columns(conn)
         migrate_application_columns(conn)
+        migrate_month_price(conn)
         migrate_request_columns(conn)
         conn.executescript(INDEXES)
         ensure_ad_placement(conn)

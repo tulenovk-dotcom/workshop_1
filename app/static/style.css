@@ -2370,6 +2370,11 @@ tr[hidden] { display: none; }
 
 /* Переключатель «Занятия бесплатные» - отдельной строкой под стоимостью.
    В общем ряду подпись уезжала вниз и отрывалась от переключателя. */
+/* Две цены - за занятие и за месяц - каждая с новой строки. */
+.price-row { display: block; }
+
+.price-hint { margin: -6px 0 0; }
+
 .pricing-free { gap: 6px; }
 .pricing-free .hint { margin: 0; font-size: var(--step--1); }
 

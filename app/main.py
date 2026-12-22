@@ -1788,6 +1788,14 @@ def clean_application(form: dict, known_codes: set[str]) -> tuple[dict, list[str
     if price_from is not None and price_to is not None and price_from > price_to:
         errors.append("Стоимость «от» больше, чем «до».")
 
+    # Помесячно платят за занятия, а не за приём: врачу этих полей не
+    # показываем, и присланное не принимаем.
+    by_month = pricing != "free" and kind != "doctor"
+    month_from = parse_int(form.get("price_month_from", "")) if by_month else None
+    month_to = parse_int(form.get("price_month_to", "")) if by_month else None
+    if month_from is not None and month_to is not None and month_from > month_to:
+        errors.append("Стоимость за месяц «от» больше, чем «до».")
+
     # Врач ведёт приём и диагностику, а не занятия по методикам: блок
     # методов ему не показывается, и присланные коды не принимаем.
     codes = (
@@ -1810,6 +1818,8 @@ def clean_application(form: dict, known_codes: set[str]) -> tuple[dict, list[str
         "age_to": age_to,
         "price_from": price_from,
         "price_to": price_to,
+        "price_month_from": month_from,
+        "price_month_to": month_to,
         "pricing": pricing,
         "link": form.get("link", "").strip()[:200],
         "contact_person": contact_person[:120],
@@ -3105,6 +3115,8 @@ def provider_prefill(conn, application) -> tuple[dict, set[int]]:
         "age_to": application["age_to"],
         "price_from": application["price_from"],
         "price_to": application["price_to"],
+        "price_month_from": application["price_month_from"],
+        "price_month_to": application["price_month_to"],
         "pricing": application["pricing"],
         "has_state_funding": 0,
         "description": application["comment"],
@@ -3219,6 +3231,8 @@ def provider_form_data(
         "age_to": parse_int(form["age_to"]),
         "price_from": parse_int(form["price_from"]),
         "price_to": parse_int(form["price_to"]),
+        "price_month_from": parse_int(form["price_month_from"]),
+        "price_month_to": parse_int(form["price_month_to"]),
         "pricing": form["pricing"] if form["pricing"] in PRICING else "paid",
         "has_state_funding": 1 if form["has_state_funding"] else 0,
         "description": form["description"].strip(),

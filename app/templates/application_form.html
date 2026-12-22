@@ -255,6 +255,22 @@
            value="{{ form.price_to or '' }}">
   </div>
 
+  <div class="field except-doctor">
+    <label for="price_month_from">{{ t('Стоимость за месяц от, ₸') }}</label>
+    <input type="number" id="price_month_from" name="price_month_from" min="0" step="500"
+           placeholder="100000"
+           value="{{ form.price_month_from or '' }}">
+  </div>
+
+  <div class="field except-doctor">
+    <label for="price_month_to">{{ t('Стоимость за месяц до, ₸') }}</label>
+    <input type="number" id="price_month_to" name="price_month_to" min="0" step="500"
+           placeholder="150000"
+           value="{{ form.price_month_to or '' }}">
+  </div>
+
+  <p class="hint field-wide price-hint except-doctor">{{ t('Можно указать цену за занятие, за месяц или обе.') }}</p>
+
   <div class="field field-wide pricing-free">
     <label class="switch-row">
       <span class="switch">

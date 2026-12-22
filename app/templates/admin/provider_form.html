@@ -168,6 +168,18 @@
   </div>
 
   <div class="field">
+    <label for="price_month_from">Цена за месяц от, ₸</label>
+    <input type="number" id="price_month_from" name="price_month_from" min="0" step="500"
+           value="{{ fd.price_month_from if fd and fd.price_month_from is not none else '' }}">
+  </div>
+
+  <div class="field">
+    <label for="price_month_to">Цена за месяц до, ₸</label>
+    <input type="number" id="price_month_to" name="price_month_to" min="0" step="500"
+           value="{{ fd.price_month_to if fd and fd.price_month_to is not none else '' }}">
+  </div>
+
+  <div class="field">
     <label for="pricing">Оплата</label>
     <select id="pricing" name="pricing">
       {% for code, label in PRICING.items() %}

@@ -34,6 +34,13 @@ _блоки = {
     and getattr(узел.targets[0], "id", "") in ("SCHEMA", "INDEXES")
 }
 
+_миграция = {"sqlite3": sqlite3}
+exec(compile(ast.Module(
+    [узел for узел in _дерево.body if isinstance(узел, ast.FunctionDef)
+     and узел.name in ("table_columns", "migrate_month_price")], []),
+    "database.py", "exec"), _миграция)
+миграция_цены = _миграция["migrate_month_price"]
+
 # Журнал посещений в том виде, в каком он лежит на боевой базе до обновления.
 СТАРЫЙ_ЖУРНАЛ = """
 CREATE TABLE visit_log (
@@ -103,6 +110,14 @@ def столбцы(conn, таблица):
     return {row[1] for row in conn.execute(f"PRAGMA table_info({таблица})")}
 
 
+# Карточки в том виде, в каком они лежат на боевой базе до цены за месяц.
+СТАРЫЕ_КАРТОЧКИ = _блоки["SCHEMA"].split("CREATE TABLE IF NOT EXISTS providers (")[1]
+СТАРЫЕ_КАРТОЧКИ = "CREATE TABLE providers (" + СТАРЫЕ_КАРТОЧКИ.split(");")[0] + ");"
+СТАРЫЕ_КАРТОЧКИ = "\n".join(
+    строка for строка in СТАРЫЕ_КАРТОЧКИ.splitlines() if "price_month" not in строка
+)
+
+
 def обновить(conn):
     """Повторяет порядок действий из init_db: схема, миграции, индексы."""
     conn.executescript(_блоки["SCHEMA"])
@@ -121,6 +136,10 @@ def обновить(conn):
             conn.execute(
                 f"ALTER TABLE providers ADD COLUMN {имя} TEXT NOT NULL DEFAULT ''"
             )
+    # Сама функция из database.py, а не её повтор.
+    прежний_вид, conn.row_factory = conn.row_factory, sqlite3.Row
+    миграция_цены(conn)
+    conn.row_factory = прежний_вид
     conn.executescript(_блоки["INDEXES"])
 
 
@@ -191,6 +210,23 @@ class ОбновлениеСуществующейБазы(unittest.TestCase):
         обновить(conn)
         строка = conn.execute("SELECT by_admin FROM applications").fetchone()
         self.assertEqual(строка[0], 0)
+
+    def test_у_старых_карточек_появляется_пустая_цена_за_месяц(self):
+        """Прежняя цена остаётся ценой за занятие, месячную не угадываем."""
+        conn = sqlite3.connect(":memory:")
+        conn.executescript(СТАРЫЕ_КАРТОЧКИ)
+        conn.executescript(СТАРЫЕ_ЗАЯВКИ)
+        self.assertNotIn("price_month_from", столбцы(conn, "providers"))
+        conn.execute(
+            "INSERT INTO providers (provider_type, name, city, price_from, created_at)"
+            " VALUES ('center', 'Центр', 'Астана', 5000, '2026-12-01')"
+        )
+        обновить(conn)
+        строка = conn.execute(
+            "SELECT price_from, price_month_from, price_month_to FROM providers"
+        ).fetchone()
+        self.assertEqual(tuple(строка), (5000, None, None))
+        self.assertIn("price_month_to", столбцы(conn, "applications"))
 
     def test_обновление_можно_повторять(self):
         """Сайт перезапускают часто, и каждый запуск проходит этот путь."""

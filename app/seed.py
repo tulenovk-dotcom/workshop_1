@@ -69,6 +69,8 @@ TEST_PROVIDERS = [
         "age_to": 12,
         "price_from": 8000,
         "price_to": 15000,
+        "price_month_from": 120000,
+        "price_month_to": 180000,
         "pricing": "paid",
         "has_state_funding": 1,
         "description": "Коррекционный центр с программой на основе ABA. Занятия "
@@ -90,8 +92,10 @@ TEST_PROVIDERS = [
         "instagram": "@example_steps",
         "age_from": 3,
         "age_to": 10,
-        "price_from": 6000,
-        "price_to": 10000,
+        "price_from": None,
+        "price_to": None,
+        "price_month_from": 90000,
+        "price_month_to": 90000,
         "pricing": "paid",
         "has_state_funding": 0,
         "description": "Занятия по развитию речи и бытовых навыков, сенсорный "
@@ -382,6 +386,8 @@ APPLICATION_DEFAULTS = {
     "age_to": None,
     "price_from": None,
     "price_to": None,
+    "price_month_from": None,
+    "price_month_to": None,
     "pricing": "",
     "link": "",
     "contact_person": "",
@@ -464,6 +470,8 @@ def seed_if_empty(with_demo: bool = False) -> None:
                 until = (payments.today_local() + timedelta(days=demo_promo[0])).isoformat()
             data["promo_until"] = until
             data.setdefault("logo_path", "")
+            data.setdefault("price_month_from", None)
+            data.setdefault("price_month_to", None)
             data["lat"], data["lng"] = TEST_POINTS[index] if index < len(TEST_POINTS) else (None, None)
             provider_id = crud.create_provider(
                 conn,
