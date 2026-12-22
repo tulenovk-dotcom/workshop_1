@@ -1715,7 +1715,9 @@ def application_form_context(conn, form: dict, errors: list[str],
     return {
         "repeat_cards": repeat_cards,
         "methods": offered_methods(crud.list_methods(conn)),
-        "form": form,
+        # Город приходит парой полей (список и «Другой город»), а шаблон ждёт
+        # одно. Без этого после ошибки город приходилось выбирать заново.
+        "form": {**form, "city": city_from_form(form)},
         "errors": errors,
         "selected_methods": set(form.get("methods", [])),
     }
