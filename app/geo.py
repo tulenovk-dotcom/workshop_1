@@ -221,6 +221,11 @@ def locate(ip: str) -> Dict[str, str]:
     return locate_many([ip])[ip]
 
 
+def in_kazakhstan(ip: str) -> bool:
+    """Адрес казахстанский. Место неизвестно - False."""
+    return locate(ip)["iso"] == KAZAKHSTAN_ISO
+
+
 # --- Чей это адрес: домашний интернет или арендованный сервер ---------------
 #
 # Второй справочник DB-IP говорит, какой организации принадлежит адрес.
@@ -309,6 +314,10 @@ HOSTING_MARKERS = (
     "namecheap",
     "godaddy",
     "bytedance",
+    "hostroyale",
+    "hivelocity",
+    "internet vikings",
+    "techoff",
 )
 
 

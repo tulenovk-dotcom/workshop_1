@@ -339,11 +339,16 @@ CREATE TABLE IF NOT EXISTS card_views_daily (
 -- Нужны по той же причине, что и card_views_daily: журнал посещений живёт
 -- тридцать дней, а источники хочется сравнивать за квартал и за год. Здесь
 -- только числа, без адресов, поэтому срока хранения нет.
+--
+-- people и visits - все страны, people_kz и visits_kz - только Казахстан.
+-- Пусто в них - ещё не посчитано: справочника мест не было под рукой.
 CREATE TABLE IF NOT EXISTS traffic_sources_daily (
     day TEXT NOT NULL,
     source TEXT NOT NULL,
     people INTEGER NOT NULL DEFAULT 0,
     visits INTEGER NOT NULL DEFAULT 0,
+    people_kz INTEGER,
+    visits_kz INTEGER,
     PRIMARY KEY (day, source)
 );
 
@@ -356,6 +361,8 @@ CREATE TABLE IF NOT EXISTS traffic_campaigns_daily (
     utm_campaign TEXT NOT NULL,
     people INTEGER NOT NULL DEFAULT 0,
     visits INTEGER NOT NULL DEFAULT 0,
+    people_kz INTEGER,
+    visits_kz INTEGER,
     PRIMARY KEY (day, utm_source, utm_medium, utm_campaign)
 );
 
@@ -482,6 +489,19 @@ def migrate_ip_columns(conn: sqlite3.Connection) -> None:
                 f"UPDATE {table} SET author_ip_hash = ? WHERE id = ?",
                 (hash_ip(row["author_ip_hash"]), row["id"]),
             )
+
+
+def migrate_traffic_columns(conn: sqlite3.Connection) -> None:
+    """Казахстанские числа в дневных итогах «Откуда пришли».
+
+    Таблицы появились 22.12.2026 без них. Сами числа досчитает по журналу
+    crud.rollup_traffic: первые дни итогов в нём ещё целы.
+    """
+    for table in ("traffic_sources_daily", "traffic_campaigns_daily"):
+        columns = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+        for name in ("people_kz", "visits_kz"):
+            if name not in columns:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} INTEGER")
 
 
 def migrate_method_translations(conn: sqlite3.Connection) -> None:
@@ -673,6 +693,7 @@ def init_db() -> None:
         # с ним и запуск сайта. На новой базе столбец приходит из SCHEMA,
         # поэтому на стенде, где база каждый раз новая, этого не видно.
         migrate_visit_log_columns(conn)
+        migrate_traffic_columns(conn)
         migrate_provider_columns(conn)
         migrate_application_columns(conn)
         migrate_month_price(conn)

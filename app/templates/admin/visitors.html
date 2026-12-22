@@ -12,13 +12,30 @@
   {{ retention_days }} дней и удаляются сами. Показывать эту страницу
   посторонним и выносить адреса наружу нельзя.</p>
 
+{# Отбор по странам: только Казахстан или все. Срок и дата при смене
+   сохраняются. #}
+{% set scope_time = 'date=' ~ day.isoformat() if day else 'days=' ~ days %}
+{% set keep = ('&world=1' if world else '') ~ ('&bots=1' if show_bots else '') %}
+{% set keep_ip = '&ip=' ~ ip|urlencode if ip else '' %}
 <div class="visitor-scope">
-  <nav class="stat-periods">
+  {% if geo_available and not ip %}
+  <nav class="stat-periods" aria-label="Страны">
+    {% if world %}
+      <a class="stat-period" href="/admin/visitors?{{ scope_time }}{% if show_bots %}&bots=1{% endif %}">Казахстан</a>
+      <span class="stat-period stat-period-current">Все страны</span>
+    {% else %}
+      <span class="stat-period stat-period-current">Казахстан</span>
+      <a class="stat-period" href="/admin/visitors?{{ scope_time }}&world=1{% if show_bots %}&bots=1{% endif %}">Все страны</a>
+    {% endif %}
+  </nav>
+  {% endif %}
+
+  <nav class="stat-periods" aria-label="Срок">
     {% for period, label in periods %}
       {% if not day and period == days %}
         <span class="stat-period stat-period-current">{{ label }}</span>
       {% else %}
-        <a class="stat-period" href="/admin/visitors?days={{ period }}{% if show_bots %}&bots=1{% endif %}{% if ip %}&ip={{ ip|urlencode }}{% endif %}">{{ label }}</a>
+        <a class="stat-period" href="/admin/visitors?days={{ period }}{{ keep }}{{ keep_ip }}">{{ label }}</a>
       {% endif %}
     {% endfor %}
   </nav>
@@ -29,6 +46,7 @@
            value="{{ day.isoformat() if day else '' }}"
            min="{{ date_min }}" max="{{ date_max }}" required>
     {% if ip %}<input type="hidden" name="ip" value="{{ ip }}">{% endif %}
+    {% if world %}<input type="hidden" name="world" value="1">{% endif %}
     {% if show_bots %}<input type="hidden" name="bots" value="1">{% endif %}
     <button class="btn btn-small" type="submit">Показать</button>
   </form>
@@ -93,6 +111,15 @@
     </p>
   </section>
 
+  {% if only_kz %}
+    <p class="hint">Здесь и ниже только Казахстан. {% if abroad_count %}Из
+      других стран и без определённого места адресов ещё {{ abroad_count }}:
+      чаще всего это программы, которые выдают себя за обычный браузер, но
+      бывают и люди.
+      <a href="/admin/visitors?{{ scope_time }}&world=1{% if show_bots %}&bots=1{% endif %}">Показать все страны</a>
+      {%- endif %}</p>
+  {% endif %}
+
   <p class="hint">Уникальный посетитель здесь - это адрес, а не человек.
     С одного домашнего адреса смотрит вся семья, а мобильный оператор прячет
     за одним адресом тысячи абонентов. Визит - непрерывный заход: если между
@@ -115,7 +142,9 @@
       <details class="stat-details visitor-geo">
         <summary>
           <h2>Откуда заходят</h2>
-          {% if geo.known %}
+          {% if only_kz %}
+            <span class="visitor-geo-teaser">города Казахстана</span>
+          {% elif geo.known %}
             <span class="visitor-geo-teaser">из Казахстана {{ geo.kz }} из
               {{ geo.known }} ({{ geo.kz_share }}%){% if geo.known < geo.total %},
               у {{ geo.total - geo.known }} не определено{% endif %}</span>
@@ -170,12 +199,12 @@
       {% if show_bots %}
         Роботы показаны и помечены плашкой. Это поисковые обходчики, проверки
         доступности и заходы с арендованных серверов; в счёт посетителей они
-        не идут.
-        <a href="/admin/visitors?{{ 'date=' ~ day.isoformat() if day else 'days=' ~ days }}">Скрыть роботов</a>
+        не идут.{% if only_kz %} Показаны только казахстанские адреса.{% endif %}
+        <a href="/admin/visitors?{{ scope_time }}{% if world %}&world=1{% endif %}">Скрыть роботов</a>
       {% else %}
-        Роботов в таблице нет: скрыто адресов - {{ bots_count }}. Записи о них
+        Роботов в таблице нет: скрыто адресов{% if only_kz %} по всем странам{% endif %} - {{ bots_count }}. Записи о них
         в журнале остаются.
-        <a href="/admin/visitors?{{ 'date=' ~ day.isoformat() if day else 'days=' ~ days }}&bots=1">Показать роботов</a>
+        <a href="/admin/visitors?{{ scope_time }}{% if world %}&world=1{% endif %}&bots=1">Показать роботов</a>
       {% endif %}
     </p>
     <div class="table-wrap">

@@ -178,6 +178,10 @@ class ВладелецАдреса(unittest.TestCase):
             "1337 Services GmbH",
             "TC DATACENTER LIMITED",
             "IP Volume inc",
+            "HostRoyale Technologies Pvt Ltd",
+            "Hivelocity Inc",
+            "Internet Vikings International AB",
+            "TECHOFF SRV LIMITED",
         ):
             self.assertTrue(geo.looks_like_hosting(имя), имя)
 

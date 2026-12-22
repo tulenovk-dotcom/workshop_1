@@ -143,7 +143,8 @@ class ТаблицаОткудаПришли(unittest.TestCase):
             "crud.py",
             {"traffic_sources", "traffic_campaigns", "traffic_started",
              "rollup_traffic", "traffic_report", "_sum_traffic", "days_range",
-             "visit_log_range", "visit_log_since"},
+             "visit_log_range", "visit_log_since", "_country_filter",
+             "_fill_traffic_kz"},
             {"sqlite3": sqlite3, "date": date, "datetime": datetime,
              "timedelta": timedelta, "timezone": timezone, "KZ_TIME": KZ_TIME,
              "VISIT_LOG_DAYS": 30, "NOT_ARRIVALS": sources.NOT_ARRIVALS,
@@ -235,6 +236,68 @@ class ТаблицаОткудаПришли(unittest.TestCase):
         _, люди = self.отчёт(
             date(2026, 12, 21), date(2026, 12, 21), date(2027, 2, 20))
         self.assertEqual(люди, {"google": (1, 1)})
+
+
+    def test_только_казахстан(self):
+        """Адреса на 1. - казахстанские, остальные из других стран."""
+        наш = lambda ip: ip.startswith("1.")
+        self.записать("1.1.1.1", "2026-12-20T10:00:00+00:00", "google")
+        self.записать("1.1.1.1", "2026-12-20T11:00:00+00:00", "direct")
+        self.записать("9.9.9.9", "2026-12-20T10:00:00+00:00", "direct")
+        self.записать("9.9.9.8", "2026-12-20T10:00:00+00:00", "bing",
+                      метка="threads", кампания="official")
+        self.записать("1.1.1.2", "2026-12-21T10:00:00+00:00", "threads",
+                      метка="threads", кампания="official")
+        def люди(в_кз, сегодня):
+            итог = self.ф["traffic_report"](
+                self.conn, date(2026, 11, 1), сегодня, сегодня, в_кз)
+            return {r["source"]: (r["people"], r["visits"])
+                    for r in итог["sources"]}, итог["campaigns"]
+
+        ждём = {"google": (1, 1), "direct": (0, 1), "threads": (1, 1)}
+        по_журналу, _ = люди(наш, date(2026, 12, 21))
+        self.assertEqual(по_журналу, ждём)
+
+        # Сначала справочника нет - числа по стране остаются пустыми, потом
+        # он появился - дописываются, общие при этом не меняются.
+        self.ф["rollup_traffic"](self.conn, "2026-12-22")
+        self.assertEqual(self.conn.execute(
+            "SELECT COUNT(*) FROM traffic_sources_daily"
+            " WHERE people_kz IS NULL").fetchone()[0], 4)
+        self.ф["rollup_traffic"](self.conn, "2026-12-22", наш)
+        self.assertEqual(self.conn.execute(
+            "SELECT COUNT(*) FROM traffic_sources_daily"
+            " WHERE people_kz IS NULL").fetchone()[0], 0)
+
+        self.conn.execute("DELETE FROM visit_log")
+        из_итогов, метки = люди(наш, date(2027, 2, 20))
+        self.assertEqual(из_итогов, ждём)
+        self.assertEqual([(м["people"], м["visits"]) for м in метки], [(1, 1)])
+        все, метки = люди(None, date(2027, 2, 20))
+        self.assertEqual(все["direct"], (1, 2))
+        self.assertEqual(все["bing"], (1, 1))
+        self.assertEqual(метки[0]["people"], 2)
+
+
+class МиграцияИтогов(unittest.TestCase):
+    def test_старые_итоги_получают_казахстанские_столбцы(self):
+        conn = sqlite3.connect(":memory:")
+        conn.executescript(
+            "CREATE TABLE traffic_sources_daily (day TEXT, source TEXT,"
+            " people INTEGER, visits INTEGER);"
+            "CREATE TABLE traffic_campaigns_daily (day TEXT, people INTEGER);"
+            "INSERT INTO traffic_sources_daily VALUES ('2026-12-20', 'google', 7, 8);"
+        )
+        миграция = _функции(
+            "database.py", {"migrate_traffic_columns"}, {"sqlite3": sqlite3}
+        )["migrate_traffic_columns"]
+        миграция(conn)
+        миграция(conn)
+        self.assertEqual(
+            conn.execute("SELECT * FROM traffic_sources_daily").fetchone(),
+            ("2026-12-20", "google", 7, 8, None, None),
+        )
+        conn.close()
 
 
 class МиграцияЖурнала(unittest.TestCase):

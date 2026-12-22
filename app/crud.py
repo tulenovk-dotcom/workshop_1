@@ -1031,8 +1031,28 @@ def record_page_view(
 _NOT_ARRIVALS_SQL = ", ".join("?" for _ in NOT_ARRIVALS)
 
 
+def _country_filter(conn: sqlite3.Connection, in_kz) -> str:
+    """Условие «только Казахстан» для запроса по журналу или пустая строка.
+
+    Страны в журнале нет, её знает справочник (app/geo.py), поэтому проверка
+    адреса `in_kz` отдаётся базе как функция. Ответы запоминаются: адресов
+    в журнале в разы меньше, чем записей.
+    """
+    if in_kz is None:
+        return ""
+    known: dict[str, int] = {}
+
+    def check(ip: str) -> int:
+        if ip not in known:
+            known[ip] = int(in_kz(ip))
+        return known[ip]
+
+    conn.create_function("in_kz", 1, check)
+    return " AND in_kz(ip) = 1"
+
+
 def traffic_sources(
-    conn: sqlite3.Connection, bounds: tuple[str, str]
+    conn: sqlite3.Connection, bounds: tuple[str, str], in_kz=None
 ) -> list[dict]:
     """Откуда пришли люди за период: по строке на источник, по журналу.
 
@@ -1041,11 +1061,13 @@ def traffic_sources(
     Google. «Заходов» - все приходы с этого источника, включая повторные.
     Переходы по страницам самого сайта приходом не считаются, роботы -
     тоже. Записи до 20.12.2026 без источника в таблицу не попадают.
+    С `in_kz` считаются только казахстанские адреса.
     """
+    country = _country_filter(conn, in_kz)
     entries = (
         "SELECT ip, source, created_at FROM visit_log"
         f" WHERE is_bot = 0 AND source NOT IN ({_NOT_ARRIVALS_SQL})"
-        " AND created_at >= ? AND created_at < ?"
+        f" AND created_at >= ? AND created_at < ?{country}"
     )
     args = (*NOT_ARRIVALS, *bounds)
     people = {
@@ -1073,27 +1095,33 @@ def traffic_sources(
 
 
 def traffic_campaigns(
-    conn: sqlite3.Connection, bounds: tuple[str, str]
+    conn: sqlite3.Connection, bounds: tuple[str, str], in_kz=None
 ) -> list[dict]:
     """Приходы по ссылкам с метками: какая именно ссылка сработала."""
+    country = _country_filter(conn, in_kz)
     rows = conn.execute(
         "SELECT utm_source, utm_medium, utm_campaign,"
         " COUNT(DISTINCT ip) AS people, COUNT(*) AS visits"
         " FROM visit_log"
         " WHERE is_bot = 0 AND utm_source != '' AND source != 'internal'"
-        " AND created_at >= ? AND created_at < ?"
+        f" AND created_at >= ? AND created_at < ?{country}"
         " GROUP BY utm_source, utm_medium, utm_campaign",
         bounds,
     )
     return [dict(row) for row in rows]
 
 
-def rollup_traffic(conn: sqlite3.Connection, today: str | None = None) -> int:
+def rollup_traffic(
+    conn: sqlite3.Connection, today: str | None = None, in_kz=None
+) -> int:
     """Записать итоги «Откуда пришли» по завершённым дням.
 
     Правила те же, что у rollup_card_views: сегодня не берём, уже
     записанные дни не трогаем, вызывать до чистки журнала. Возвращает,
     сколько строк добавлено.
+
+    Числа по Казахстану требуют справочника мест (`in_kz`). Нет его - они
+    остаются пустыми и досчитаются в следующий раз, пока день в журнале.
     """
     today = today or visit_day()
     sources_added = conn.execute(
@@ -1136,7 +1164,38 @@ def rollup_traffic(conn: sqlite3.Connection, today: str | None = None) -> int:
         """,
         (today,),
     ).rowcount
+    if in_kz is not None:
+        _fill_traffic_kz(conn, date.fromisoformat(today), in_kz)
     return max(sources_added, 0) + max(campaigns_added, 0)
+
+
+def _fill_traffic_kz(conn: sqlite3.Connection, today: date, in_kz) -> None:
+    """Дописать числа по Казахстану в те дневные итоги, где их ещё нет."""
+    oldest = (today - timedelta(days=VISIT_LOG_DAYS - 1)).isoformat()
+    for table, keys, count in (
+        ("traffic_sources_daily", ("source",), traffic_sources),
+        ("traffic_campaigns_daily",
+         ("utm_source", "utm_medium", "utm_campaign"), traffic_campaigns),
+    ):
+        days = conn.execute(
+            f"SELECT DISTINCT day FROM {table}"
+            " WHERE people_kz IS NULL AND day >= ?", (oldest,)
+        ).fetchall()
+        match = " AND ".join(f"{name} = ?" for name in keys)
+        for (day,) in days:
+            moment = date.fromisoformat(day)
+            for row in count(conn, days_range(moment, moment), in_kz):
+                conn.execute(
+                    f"UPDATE {table} SET people_kz = ?, visits_kz = ?"
+                    f" WHERE day = ? AND {match}",
+                    (row["people"], row["visits"], day,
+                     *(row[name] for name in keys)),
+                )
+            # Источник был, но из Казахстана с него никто не пришёл.
+            conn.execute(
+                f"UPDATE {table} SET people_kz = 0, visits_kz = 0"
+                " WHERE day = ? AND people_kz IS NULL", (day,)
+            )
 
 
 def traffic_started(conn: sqlite3.Connection) -> date | None:
@@ -1157,7 +1216,7 @@ def days_range(first: date, last: date) -> tuple[str, str]:
 
 
 def traffic_report(
-    conn: sqlite3.Connection, first: date, last: date, today: date
+    conn: sqlite3.Connection, first: date, last: date, today: date, in_kz=None
 ) -> dict:
     """«Откуда пришли» за любые дни, с `first` по `last` включительно.
 
@@ -1165,24 +1224,31 @@ def traffic_report(
     за весь период считается один раз. Если период длиннее, складываем
     дневные итоги, и тогда человек, приходивший в разные дни, посчитан в
     каждом из них, - `by_days` говорит странице предупредить об этом.
+    С `in_kz` считается только Казахстан.
     """
     started = traffic_started(conn)
     # До начала учёта данных нет - из-за пустых дней точный счёт не бросаем.
     begin = max(first, started) if started else first
     by_days = begin < today - timedelta(days=VISIT_LOG_DAYS - 1)
     if not by_days:
-        source_rows = traffic_sources(conn, days_range(begin, last))
-        campaign_rows = traffic_campaigns(conn, days_range(begin, last))
+        source_rows = traffic_sources(conn, days_range(begin, last), in_kz)
+        campaign_rows = traffic_campaigns(conn, days_range(begin, last), in_kz)
     else:
         span = (begin.isoformat(), last.isoformat())
+        # Казахстанские числа пусты, только если справочника мест не было
+        # весь месяц, пока день лежал в журнале. Тогда лучше общее число.
+        numbers = "people, visits" if in_kz is None else (
+            "COALESCE(people_kz, people) AS people,"
+            " COALESCE(visits_kz, visits) AS visits"
+        )
         source_rows = [
             dict(row) for row in conn.execute(
-                "SELECT source, people, visits FROM traffic_sources_daily"
+                f"SELECT source, {numbers} FROM traffic_sources_daily"
                 " WHERE day >= ? AND day <= ?", span)
         ]
         campaign_rows = [
             dict(row) for row in conn.execute(
-                "SELECT utm_source, utm_medium, utm_campaign, people, visits"
+                f"SELECT utm_source, utm_medium, utm_campaign, {numbers}"
                 " FROM traffic_campaigns_daily WHERE day >= ? AND day <= ?", span)
         ]
         # Итогов за сегодня ещё нет, а сразу после полуночи может не быть и
@@ -1194,13 +1260,15 @@ def traffic_report(
         if row["day"]:
             fresh = max(begin, date.fromisoformat(row["day"]) + timedelta(days=1))
         while fresh <= last:
-            source_rows += traffic_sources(conn, days_range(fresh, fresh))
-            campaign_rows += traffic_campaigns(conn, days_range(fresh, fresh))
+            source_rows += traffic_sources(conn, days_range(fresh, fresh), in_kz)
+            campaign_rows += traffic_campaigns(conn, days_range(fresh, fresh), in_kz)
             fresh += timedelta(days=1)
     return {
         "started": started,
         "first": begin,
         "by_days": by_days,
+        # В дневных итогах есть и источники, с которых из Казахстана не
+        # пришёл никто: строка с нулями ничего не говорит.
         "sources": _sum_traffic(source_rows, ("source",)),
         "campaigns": _sum_traffic(
             campaign_rows, ("utm_source", "utm_medium", "utm_campaign")
@@ -1219,7 +1287,7 @@ def _sum_traffic(rows: list[dict], keys: tuple[str, ...]) -> list[dict]:
         total["people"] += row["people"]
         total["visits"] += row["visits"]
     return sorted(
-        totals.values(),
+        (row for row in totals.values() if row["visits"]),
         key=lambda row: (-row["people"], -row["visits"],
                          *(row[name] for name in keys)),
     )
@@ -1313,15 +1381,16 @@ def visitors(
     ).fetchall()
 
 
-def visitors_count(
+def visitor_ips(
     conn: sqlite3.Connection, days: int, day: date | None = None
-) -> int:
-    row = conn.execute(
-        "SELECT COUNT(DISTINCT ip) AS n FROM visit_log"
+) -> list[str]:
+    """Адреса людей за период, без роботов."""
+    rows = conn.execute(
+        "SELECT DISTINCT ip FROM visit_log"
         " WHERE created_at >= ? AND created_at < ? AND is_bot = 0",
         visit_log_range(days, day),
-    ).fetchone()
-    return int(row["n"])
+    )
+    return [row["ip"] for row in rows]
 
 
 def bots_count(

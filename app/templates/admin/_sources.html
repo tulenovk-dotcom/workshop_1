@@ -31,6 +31,7 @@
              {% if traffic.started %}min="{{ traffic.started.isoformat() }}"{% endif %} max="{{ date_max }}">
       {% if day %}<input type="hidden" name="date" value="{{ day.isoformat() }}">
       {% else %}<input type="hidden" name="days" value="{{ days }}">{% endif %}
+      {% if world %}<input type="hidden" name="world" value="1">{% endif %}
       {% if show_bots %}<input type="hidden" name="bots" value="1">{% endif %}
       <button class="btn btn-small" type="submit">Показать</button>
     </form>

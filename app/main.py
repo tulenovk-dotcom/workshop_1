@@ -384,7 +384,7 @@ async def count_visit(request: Request, call_next):
                 # потом чистка: иначе удалённые записи унесли бы с собой
                 # дни, которых в своде ещё нет.
                 rolled = crud.rollup_card_views(conn, day)
-                crud.rollup_traffic(conn, day)
+                crud.rollup_traffic(conn, day, kazakhstan_check())
                 if rolled:
                     log.info("Дней в своде открытий прибавилось: %s", rolled)
                 removed = crud.cleanup_visit_log(conn)
@@ -704,7 +704,7 @@ def on_startup() -> None:
         # Свод открытий считается до чистки: журнал сейчас поредеет, а свод
         # должен успеть забрать из него завершённые дни.
         rolled = crud.rollup_card_views(conn)
-        crud.rollup_traffic(conn)
+        crud.rollup_traffic(conn, in_kz=kazakhstan_check())
         # Журнал посещений чистится и при запуске, и раз в сутки из счётчика:
         # если сайт долго не перезапускали, срок хранения всё равно соблюдён.
         removed = crud.cleanup_visit_log(conn)
@@ -2394,6 +2394,11 @@ VISITOR_PERIODS = ((1, "Сегодня"), (7, "7 дней"), (30, "30 дней")
 SOURCE_PERIODS = ((90, "90 дней"), (365, "Год"))
 
 
+def kazakhstan_check():
+    """Проверка «адрес из Казахстана» или None, если справочника мест нет."""
+    return geo.in_kazakhstan if geo.database_available() else None
+
+
 @app.get("/admin/visitors", response_class=HTMLResponse)
 def admin_visitors(
     request: Request,
@@ -2401,6 +2406,7 @@ def admin_visitors(
     ip: str = "",
     date: str = "",
     bots: int = 0,
+    world: int = 0,
     src: int = 0,
     src_from: str = "",
     src_to: str = "",
@@ -2410,6 +2416,10 @@ def admin_visitors(
     Дата (`?date=2026-10-10`) берётся по времени Казахстана: с полуночи до
     полуночи. Дальше срока хранения журнала выбирать нет смысла - тех
     записей уже нет, поэтому поле ограничено этим сроком.
+
+    По умолчанию считается только Казахстан: из других стран идут в
+    основном программы под видом обычных браузеров. `world=1` - все страны.
+    Нет справочника мест - страны не различить, и показываются все.
 
     У таблицы «Откуда пришли» может быть свой, более длинный срок: `src`
     (90 или 365 дней) либо свои даты `src_from` и `src_to`. Без них она
@@ -2431,6 +2441,7 @@ def admin_visitors(
             f"Дату можно выбрать с {oldest:%d.%m.%Y} по {today:%d.%m.%Y}:"
             " более старые записи журнал уже удалил."
         )
+    in_kz = None if world else kazakhstan_check()
     with db_session() as conn:
         context = {
             "days": days,
@@ -2445,12 +2456,14 @@ def admin_visitors(
             # Хвост адреса, чтобы переход к посетителю и обратно не терял
             # выбранную дату, период и показ роботов.
             "scope_query": (f"date={day.isoformat()}" if day else f"days={days}")
+            + ("&world=1" if world else "")
             + ("&bots=1" if bots else ""),
+            "world": bool(world),
+            "only_kz": in_kz is not None,
             # Показывать ли роботов в таблице. По умолчанию нет: страница
             # про людей. Но проверить отсев глазами надо, иначе он
             # превращается в «сайт сам решил, а я поверь».
             "show_bots": bool(bots),
-            "unique_count": crud.visitors_count(conn, days, day),
         }
         if ip:
             context["pages"] = crud.visitor_pages(
@@ -2460,14 +2473,28 @@ def admin_visitors(
             context["org"] = geo.org(ip)
         else:
             rows = crud.visitors(conn, days, day, with_bots=bool(bots))
-            context["rows"] = rows
-            люди = [row for row in rows if not row["is_bot"]]
-            context["views_total"] = sum(int(row["views"]) for row in люди)
-            context["visits_total"] = sum(int(row["visits"]) for row in люди)
             # Место ищется при показе, а не при записи: так оно есть и у
             # старых записей журнала, а схема базы не меняется.
             places = geo.locate_many(row["ip"] for row in rows)
             context["places"] = places
+            if in_kz:
+                rows = [
+                    row for row in rows
+                    if places[row["ip"]]["iso"] == geo.KAZAKHSTAN_ISO
+                ]
+            context["rows"] = rows
+            люди = [row for row in rows if not row["is_bot"]]
+            # Люди считаются отдельно от строк таблицы: с показом роботов
+            # адрес, где были и человек, и робот, помечен там роботом.
+            ips = crud.visitor_ips(conn, days, day)
+            context["unique_count"] = (
+                sum(1 for one in ips if in_kz(one)) if in_kz else len(ips)
+            )
+            # Сколько адресов осталось за рамками: без этой строки падение
+            # чисел после включения отбора выглядело бы потерей.
+            context["abroad_count"] = len(ips) - context["unique_count"]
+            context["views_total"] = sum(int(row["views"]) for row in люди)
+            context["visits_total"] = sum(int(row["visits"]) for row in люди)
             # Владелец адреса - рядом с местом: «США, North Bergen» мало
             # что говорит, «DigitalOcean» объясняет сразу.
             context["orgs"] = geo.org_many(row["ip"] for row in rows)
@@ -2488,7 +2515,7 @@ def admin_visitors(
                 first, last = day, day
             else:
                 first, last = today - timedelta(days=days - 1), today
-            report = crud.traffic_report(conn, first, last, today)
+            report = crud.traffic_report(conn, first, last, today, in_kz)
             for row in report["sources"]:
                 row["label"] = sources.label(row["source"])
             context["traffic"] = report
