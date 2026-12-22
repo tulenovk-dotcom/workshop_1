@@ -237,41 +237,40 @@
            value="{{ form.age_to or '' }}">
   </div>
 
-  {# Видны только две цены. Верхняя граница нужна немногим, а четыре поля
-     цены подряд путали: она спрятана в «Указать диапазон цен» и открыта
-     сразу, если уже заполнена. Серых примеров в ценах и возрасте нет:
-     цифры в пустом поле принимали за введённые. #}
-  <div class="field">
-    <label class="except-doctor" for="price_from">{{ t('Цена за занятие, ₸') }}</label>
-    <label class="only-doctor" for="price_from">{{ t('Цена приёма, ₸') }}</label>
-    <input type="number" id="price_from" name="price_from" min="0" step="500"
-           value="{{ form.price_from or '' }}">
-  </div>
-
-  <div class="field except-doctor">
-    <label for="price_month_from">{{ t('Цена за месяц, ₸') }}</label>
-    <input type="number" id="price_month_from" name="price_month_from" min="0" step="500"
-           value="{{ form.price_month_from or '' }}">
-  </div>
-
-  <p class="hint field-wide price-hint except-doctor">{{ t('Заполните одну цену или обе.') }}</p>
-
-  <details class="field-wide price-range"{% if form.price_to or form.price_month_to %} open{% endif %}>
-    <summary>{{ t('Указать диапазон цен') }}</summary>
-    <div class="price-range-fields">
-      <div class="field">
-        <label class="except-doctor" for="price_to">{{ t('Самая высокая цена за занятие, ₸') }}</label>
-        <label class="only-doctor" for="price_to">{{ t('Самая высокая цена приёма, ₸') }}</label>
-        <input type="number" id="price_to" name="price_to" min="0" step="500"
-               value="{{ form.price_to or '' }}">
-      </div>
-      <div class="field except-doctor">
-        <label for="price_month_to">{{ t('Самая высокая цена за месяц, ₸') }}</label>
-        <input type="number" id="price_month_to" name="price_month_to" min="0" step="500"
-               value="{{ form.price_month_to or '' }}">
+  {# Каждая цена - одна строка с подписью, а «от» и «до» стоят рядом внутри
+     полей. Чисел-примеров нет: в пустом поле их принимали за введённые. #}
+  <div class="field-wide price-pairs">
+    <div class="field" role="group" aria-labelledby="price_label">
+      <span class="field-label" id="price_label"><span class="except-doctor">{{ t('Цена за занятие, ₸') }}</span><span class="only-doctor">{{ t('Цена приёма, ₸') }}</span></span>
+      <div class="price-pair">
+        <div class="phone-input">
+          <label class="phone-prefix" for="price_from">{{ t('от') }}</label>
+          <input type="number" id="price_from" name="price_from" min="0" step="500"
+                 aria-describedby="price_label" value="{{ form.price_from or '' }}">
+        </div>
+        <div class="phone-input">
+          <label class="phone-prefix" for="price_to">{{ t('до') }}</label>
+          <input type="number" id="price_to" name="price_to" min="0" step="500"
+                 aria-describedby="price_label" value="{{ form.price_to or '' }}">
+        </div>
       </div>
     </div>
-  </details>
+    <div class="field except-doctor" role="group" aria-labelledby="price_month_label">
+      <span class="field-label" id="price_month_label">{{ t('Цена за месяц, ₸') }}</span>
+      <div class="price-pair">
+        <div class="phone-input">
+          <label class="phone-prefix" for="price_month_from">{{ t('от') }}</label>
+          <input type="number" id="price_month_from" name="price_month_from" min="0" step="500"
+                 aria-describedby="price_month_label" value="{{ form.price_month_from or '' }}">
+        </div>
+        <div class="phone-input">
+          <label class="phone-prefix" for="price_month_to">{{ t('до') }}</label>
+          <input type="number" id="price_month_to" name="price_month_to" min="0" step="500"
+                 aria-describedby="price_month_label" value="{{ form.price_month_to or '' }}">
+        </div>
+      </div>
+    </div>
+  </div>
 
   <div class="field field-wide pricing-free">
     <label class="switch-row">

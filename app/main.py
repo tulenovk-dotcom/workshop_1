@@ -1788,7 +1788,7 @@ def clean_application(form: dict, known_codes: set[str]) -> tuple[dict, list[str
     price_from = None if pricing == "free" else parse_int(form.get("price_from", ""))
     price_to = None if pricing == "free" else parse_int(form.get("price_to", ""))
     if price_from is not None and price_to is not None and price_from > price_to:
-        errors.append("Проверьте цены: самая высокая цена меньше первой.")
+        errors.append("Цена «от» больше, чем «до».")
 
     # Помесячно платят за занятия, а не за приём: врачу этих полей не
     # показываем, и присланное не принимаем.
@@ -1796,7 +1796,7 @@ def clean_application(form: dict, known_codes: set[str]) -> tuple[dict, list[str
     month_from = parse_int(form.get("price_month_from", "")) if by_month else None
     month_to = parse_int(form.get("price_month_to", "")) if by_month else None
     if month_from is not None and month_to is not None and month_from > month_to:
-        errors.append("Проверьте цены за месяц: самая высокая цена меньше первой.")
+        errors.append("Цена за месяц «от» больше, чем «до».")
 
     # Врач ведёт приём и диагностику, а не занятия по методикам: блок
     # методов ему не показывается, и присланные коды не принимаем.
