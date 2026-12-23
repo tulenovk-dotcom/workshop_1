@@ -123,6 +123,10 @@ SHOW_TEST_BANNER = os.environ.get("SHOW_TEST_BANNER") == "1"
 TEST_NOTICE = os.environ.get("TEST_NOTICE") == "1"
 NOINDEX = os.environ.get("NOINDEX") == "1"
 
+# На закрытом от поисковиков адресе (тестовый стенд) Clarity выключен:
+# иначе проверки правок попадают в записи вперемешку с посетителями.
+CLARITY_ID = "" if NOINDEX else CLARITY_PROJECT_ID
+
 # Оповещения о новых заявках уходят владельцу в Телеграм. Без переменных
 # TELEGRAM_BOT_TOKEN и TELEGRAM_CHAT_ID заявки принимаются как раньше,
 # просто сообщение не отправляется. Молча такое оставлять нельзя: со
@@ -667,7 +671,7 @@ templates.env.globals.update(
     SHOW_TEST_BANNER=SHOW_TEST_BANNER,
     TEST_NOTICE=TEST_NOTICE,
     NOINDEX=NOINDEX,
-    CLARITY_PROJECT_ID=CLARITY_PROJECT_ID,
+    CLARITY_PROJECT_ID=CLARITY_ID,
     SITE_URL=SITE_URL,
     ADMIN_ENABLED=ADMIN_ENABLED,
     APP_COMMIT=current_commit(),
@@ -886,7 +890,7 @@ def render(request: Request, template: str, context: dict) -> HTMLResponse:
     context["notice_modal"] = (
         context["notice_strip"] and request.url.path != "/dlya-specialistov"
     )
-    context["clarity_record"] = bool(CLARITY_PROJECT_ID) and should_record(
+    context["clarity_record"] = bool(CLARITY_ID) and should_record(
         template,
         request.method,
         request.query_params.get("q", ""),
