@@ -896,6 +896,12 @@ def render(request: Request, template: str, context: dict) -> HTMLResponse:
         request.query_params.get("q", ""),
         bool(request.session.get("admin")),
     )
+    # Cookie Clarity связывает страницы одного человека в одну запись.
+    # Только для Казахстана: в Европе на неё нужно отдельное согласие,
+    # поэтому остальным (и когда страна неизвестна) она не ставится.
+    context["clarity_cookies"] = context["clarity_record"] and geo.in_kazakhstan(
+        request_ip(request)
+    )
     return templates.TemplateResponse(request, template, context)
 
 
