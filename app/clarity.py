@@ -12,7 +12,7 @@
 
 # Код проекта из панели Clarity. Не секрет: он виден в коде любой страницы.
 # Пустая строка выключает Clarity на всём сайте.
-CLARITY_PROJECT_ID = ""
+CLARITY_PROJECT_ID = "zxiq5n1wdb"
 
 RECORDED_TEMPLATES = frozenset({
     "index.html",
