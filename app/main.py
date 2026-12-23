@@ -26,6 +26,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from . import ads, crud, growth, payments, promo, renewal, geo, sources
 from . import documents as docs
+from .clarity import CLARITY_PROJECT_ID, should_record
 from .database import DB_PATH, db_session, init_db, read_or_create_secret
 from .notifications import is_configured as telegram_configured, notify_new_application
 from .i18n import (
@@ -666,6 +667,7 @@ templates.env.globals.update(
     SHOW_TEST_BANNER=SHOW_TEST_BANNER,
     TEST_NOTICE=TEST_NOTICE,
     NOINDEX=NOINDEX,
+    CLARITY_PROJECT_ID=CLARITY_PROJECT_ID,
     SITE_URL=SITE_URL,
     ADMIN_ENABLED=ADMIN_ENABLED,
     APP_COMMIT=current_commit(),
@@ -883,6 +885,12 @@ def render(request: Request, template: str, context: dict) -> HTMLResponse:
     context["notice_strip"] = TEST_NOTICE and public
     context["notice_modal"] = (
         context["notice_strip"] and request.url.path != "/dlya-specialistov"
+    )
+    context["clarity_record"] = bool(CLARITY_PROJECT_ID) and should_record(
+        template,
+        request.method,
+        request.query_params.get("q", ""),
+        bool(request.session.get("admin")),
     )
     return templates.TemplateResponse(request, template, context)
 

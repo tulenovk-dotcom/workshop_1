@@ -109,7 +109,7 @@
   {% endif %}
 
   {% if reviews %}
-    <ul class="reviews">
+    <ul class="reviews" data-clarity-mask="true">
       {% for r in reviews %}
         <li class="review">
           <div class="review-head">
@@ -129,7 +129,7 @@
   <p class="data-warning">
     {{ t('Пишите о занятиях и о работе специалистов. Не указывайте диагнозы, имена и фамилии детей и другие сведения о здоровье - ни о своём ребёнке, ни о чужом. Такие отзывы модератор не опубликует.') }}
   </p>
-  <form class="review-form" method="post" action="{{ url('/providers/' ~ provider.id ~ '/reviews') }}">
+  <form class="review-form" data-clarity-mask="true" method="post" action="{{ url('/providers/' ~ provider.id ~ '/reviews') }}">
     <div class="field">
       <label for="author_name">{{ t('Ваше имя') }}</label>
       <input type="text" id="author_name" name="author_name" maxlength="80" required>

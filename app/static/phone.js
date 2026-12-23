@@ -21,6 +21,7 @@
     var button = form.querySelector("button");
     var link = document.createElement("a");
     link.className = button.className + " phone-shown";
+    link.setAttribute("data-clarity-mask", "true");
     link.href = "tel:" + data.tel;
     link.textContent = data.phone;
     form.replaceWith(link);

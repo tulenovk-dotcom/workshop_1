@@ -85,7 +85,7 @@
     уже с номером. -#}
 {% macro phone_button(provider, btn_class, show=False, src='card') %}
   {% if show %}
-    <a class="btn {{ btn_class }} phone-shown"
+    <a class="btn {{ btn_class }} phone-shown" data-clarity-mask="true"
        href="tel:{{ provider.phone|replace(' ', '')|replace('-', '')|replace('(', '')|replace(')', '') }}">{{ provider.phone }}</a>
   {% else %}
     <form class="phone-form" method="post"
