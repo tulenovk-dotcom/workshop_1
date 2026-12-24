@@ -1047,7 +1047,8 @@ input:focus, select:focus, textarea:focus {
   overflow: visible;
 }
 
-.quick-title { margin: 0; font-size: 1.12rem; }
+/* Город и возраст рядом. Город чуть шире: названия длиннее. */
+.quick-pair { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 10px; }
 
 .quick-filters .field { padding: 0; }
 
@@ -1079,7 +1080,7 @@ input:focus, select:focus, textarea:focus {
   border-color: var(--accent);
 }
 
-/* Возраст - кнопки-таблетки вместо списка: один взгляд, одно нажатие. */
+/* Возраст в помощнике - кнопки-таблетки вместо списка: один взгляд, одно нажатие. */
 .choice-chips {
   display: flex;
   flex-wrap: wrap;
@@ -1093,30 +1094,6 @@ input:focus, select:focus, textarea:focus {
 .choice-chips legend { padding: 0; margin-bottom: 8px; float: left; width: 100%; }
 
 .chip-option { position: relative; display: inline-flex; }
-
-/* Кнопки возраста в каталоге - сетка три на два. Раньше они просто
-   переносились по ширине, и шестая, самая длинная, уходила на третий ряд
-   одна: на телефоне это съедало экран и смотрелось криво. Сетка держит
-   одинаковую ширину ячеек при любой длине подписи. На помощнике
-   «Помогите выбрать» кнопки остались прежними: там их меньше и места
-   хватает. */
-.chip-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  width: 100%;
-}
-
-.chip-grid .chip-option span {
-  width: 100%;
-  /* Поля по бокам меньше, шрифт на волос мельче: в казахской версии
-     «Кез келген» длиннее русского «Любой» и при прежних полях
-     переносилось на вторую строку, задирая весь первый ряд. */
-  padding: 8px 6px;
-  font-size: 0.9rem;
-  justify-content: center;
-  text-align: center;
-}
 
 .chip-option input {
   position: absolute;
@@ -1147,50 +1124,30 @@ input:focus, select:focus, textarea:focus {
 }
 .chip-option input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.more-filters {
-  border-top: 1px solid var(--line);
-  padding-top: 14px;
-}
+/* «Ещё фильтры» - строка под кнопкой поиска, высотой с палец. Когда её
+   открыли, кнопка уходит под раскрытые поля. */
+.more-filters { order: 1; margin: -6px 0 -10px; }
+.quick-filters:has(.more-filters[open]) .filter-actions { order: 2; }
+.more-filters[open] { margin: 0; }
 
-/* Полоса «Ещё фильтры» набрана как поле этой же панели: та же заливка,
-   та же рамка, та же высота. Обычной строкой-ссылкой её пролистывали, не
-   замечая, что под ней ещё пять фильтров. */
 .more-filters summary {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 56px;
-  padding: 8px 14px;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
   cursor: pointer;
   list-style: none;
-  background: var(--surface-soft);
-  border: 1.5px solid var(--line);
-  border-radius: var(--r-control);
+  color: var(--accent);
+  font-size: 0.97rem;
+  font-weight: var(--w-bold);
 }
 
 .more-filters summary::-webkit-details-marker { display: none; }
 
-.more-filters summary:hover { border-color: var(--accent); }
-
-/* Открытая полоса залита цветом панели: видно, что раскрытые поля ниже -
-   её продолжение, а не отдельный блок. */
-.more-filters[open] summary {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-}
-
-.more-filters-text {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-
-.more-filters-text strong { font-size: 0.97rem; font-weight: var(--w-bold); color: var(--text); }
-.more-filters-text span { font-size: 0.84rem; color: var(--muted); }
+.more-filters summary:hover { color: var(--accent-dark); }
 
 .more-filters-chevron {
-  margin-left: auto;
   flex: none;
   color: var(--accent);
   transition: transform 0.15s ease;
@@ -1208,7 +1165,7 @@ input:focus, select:focus, textarea:focus {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding-top: 14px;
+  padding-top: 8px;
 }
 
 .quick-filters .filter-actions .btn-primary { flex: 1 1 auto; min-height: 54px; font-size: 1.05rem; font-weight: var(--w-black); }

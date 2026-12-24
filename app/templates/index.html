@@ -34,49 +34,40 @@
   </div>
 
   <form class="filters quick-filters" method="get" action="{{ url('/') }}">
-    <h2 class="quick-title">{{ t('Что вам подойдёт?') }}</h2>
+    <h2 class="visually-hidden">{{ t('Что вам подойдёт?') }}</h2>
 
-    {#- Подпись «Ваш город» видна только читалке экрана: в самом списке
-        написано «Все города», а выбранный город виден в поле. Строка над
-        ним повторяла то же самое и отнимала место на телефоне. -#}
-    <div class="field">
-      <label class="visually-hidden" for="city">{{ t('Ваш город') }}</label>
-      <select id="city" name="city">
-        <option value="">{{ t('Все города') }}</option>
-        {% for c in cities %}
-          <option value="{{ c }}" {% if raw.city == c %}selected{% endif %}>{{ c }}</option>
-        {% endfor %}
-      </select>
+    {#- Два главных вопроса в одну строку (24.12.2026): раньше панель занимала
+        больше половины экрана телефона, и карточки начинались далеко внизу. -#}
+    <div class="quick-pair">
+      <div class="field">
+        <label for="city">{{ t('Город') }}</label>
+        <select id="city" name="city">
+          <option value="">{{ t('Все города') }}</option>
+          {% for c in cities %}
+            <option value="{{ c }}" {% if raw.city == c %}selected{% endif %}>{{ c }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="age">{{ t('Возраст ребёнка') }}</label>
+        <select id="age" name="age">
+          <option value="">{{ t('Любой') }}</option>
+          {% for code, label, low, high in age_ranges %}
+            <option value="{{ code }}" {% if raw.age == code %}selected{% endif %}>{{ t(label) }}</option>
+          {% endfor %}
+        </select>
+      </div>
     </div>
 
-    <fieldset class="choice-chips">
-      <legend>{{ t('Возраст ребёнка') }}</legend>
-      {#- Шесть кнопок стоят сеткой три на два: одинаковой ширины и ровными
-          рядами. Подписи короткие, без слова «лет» - его говорит заголовок
-          над ними, а на телефоне оно разносило кнопки на три ряда. -#}
-      <div class="chip-grid">
-        <label class="chip-option">
-          <input type="radio" name="age" value="" {% if not raw.age %}checked{% endif %}>
-          <span>{{ t('Любой') }}</span>
-        </label>
-        {% for code, label, low, high in age_ranges %}
-          <label class="chip-option">
-            <input type="radio" name="age" value="{{ code }}" {% if raw.age == code %}checked{% endif %}>
-            <span>{{ t(age_chips[code]) }}</span>
-          </label>
-        {% endfor %}
-      </div>
-    </fieldset>
-
     <details class="more-filters" {% if more_open %}open{% endif %}>
-      {#- Полоса выглядит как ещё одно поле панели: она и правда ведёт к
-          полям. Галочка нарисована разметкой, а не знаком шрифта - у
-          казахской гарнитуры свой рисунок стрелок. -#}
+      {#- Закрытая строка стоит под кнопкой поиска, открытая - над ней, чтобы
+          кнопка оставалась после всех полей. Порядок меняют стили. Значок и
+          галочка нарисованы разметкой: у казахской гарнитуры свой рисунок
+          стрелок. -#}
       <summary>
-        <span class="more-filters-text">
-          <strong>{{ t('Ещё фильтры') }}</strong>
-          <span>{{ t('метод, специальность, где заниматься, поиск по названию') }}</span>
-        </span>
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"></path><circle cx="16" cy="7" r="2.6"></circle><circle cx="8" cy="17" r="2.6"></circle></svg>
+        <span>{{ t('Ещё фильтры') }}</span>
         <svg class="more-filters-chevron" width="18" height="18" viewBox="0 0 18 18"
              aria-hidden="true" focusable="false" fill="none" stroke="currentColor"
              stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
