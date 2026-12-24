@@ -1698,7 +1698,10 @@ input:focus, select:focus, textarea:focus {
    спотыкалась кнопка координат в админке (.coords-row .btn[hidden]). */
 .plan-picker[hidden] { display: none; }
 
-.plan-list { display: grid; gap: 10px; }
+/* Отступ сверху - место для плашки «Рекомендуем»: она выступает над
+   панелью на 10px и иначе задевает заголовок «Как разместиться». */
+.plan-list { display: grid; gap: 10px; margin-top: 16px; }
+.plan-picker > .hint { margin: 4px 0 0; }
 
 .plan-option {
   display: flex;
