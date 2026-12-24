@@ -857,7 +857,7 @@ def render(request: Request, template: str, context: dict) -> HTMLResponse:
         **context,
         "lang": lang,
         "page_url": page_url,
-        # Готовый текст для кнопки связи с администратором: WhatsApp
+        # Готовый текст для ссылки «Написать нам» в подвале: WhatsApp
         # подставит его в поле ввода. Собирается здесь, а не в шаблоне,
         # потому что в нём перенос строки, а в шаблоне его не записать.
         "admin_chat_text": translate(
