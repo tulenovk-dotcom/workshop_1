@@ -4,8 +4,9 @@
  * обратно к началу руками долго. Кнопка висит в правом нижнем углу и
  * возвращает к началу страницы одним нажатием.
  *
- * Появляется не сразу: пока не пролистали больше экрана с половиной, её
- * нет. На короткой странице возвращаться некуда, а угол она занимает.
+ * Появляется, только когда человек листает вверх и до начала ещё больше
+ * экрана с половиной. Пока он читает и листает вниз, кнопки нет: она
+ * ложилась бы на текст карточек.
  *
  * Разметка приходит с атрибутом hidden, и снимает его этот скрипт. Если
  * скрипт не выполнится, кнопки просто не будет: страница листается как
@@ -21,11 +22,24 @@
 
   var shown = false;
   var waiting = false;
+  var last = window.pageYOffset || 0;
+  // Мелкое дрожание пальца за смену направления не считаем.
+  var STEP = 12;
 
   function update() {
     waiting = false;
     var offset = window.pageYOffset || document.documentElement.scrollTop || 0;
-    var need = offset > window.innerHeight * 1.5;
+    // Упругая прокрутка на айфоне у нижнего края отскакивает вверх сама.
+    var end = document.documentElement.scrollHeight - window.innerHeight;
+    offset = Math.min(offset, end);
+    var need = shown;
+    if (offset <= window.innerHeight * 1.5) {
+      need = false;
+      last = offset;
+    } else if (Math.abs(offset - last) >= STEP) {
+      need = offset < last;
+      last = offset;
+    }
     if (need === shown) {
       return;
     }

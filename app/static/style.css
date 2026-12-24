@@ -630,28 +630,28 @@ a { color: var(--accent); }
   font-size: 0.9rem;
 }
 
-/* Кнопка «наверх». Висит в правом нижнем углу и появляется, когда страницу
-   пролистали больше чем на экран с половиной: на короткой странице
-   возвращаться некуда, а угол кнопка занимает. Показывает её скрипт
-   `totop.js`, снимая атрибут hidden; без скриптов кнопки нет, и страница
-   листается как обычно.
-   Залита accent, как главная кнопка: светлая на белом подвале, над которым
-   кнопка чаще всего и висит, потерялась бы. Лежит ниже окна о тестовом
-   режиме (z-index 50) - окно должно её накрывать. */
+/* Кнопка «наверх». Белый кружок в правом нижнем углу. Появляется, только
+   когда листают вверх и до начала далеко: пока читают вниз, он не ложится
+   на текст. Показывает её скрипт `totop.js`, снимая атрибут hidden; без
+   скриптов кнопки нет, и страница листается как обычно.
+   Главные кнопки на странице синие, эта вспомогательная, поэтому белая.
+   Лежит ниже окна о тестовом режиме (z-index 50) - окно должно её
+   накрывать. */
 .to-top {
   position: fixed;
-  right: 16px;
-  bottom: 16px;
+  right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   z-index: 40;
   display: grid;
   place-items: center;
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 1px solid var(--accent);
-  border-radius: 10px;
-  background: var(--accent);
-  color: #fff;
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 2px 10px rgba(29, 42, 51, 0.14);
   cursor: pointer;
   opacity: 0;
   transform: translateY(8px);
@@ -668,7 +668,7 @@ a { color: var(--accent); }
   pointer-events: auto;
 }
 
-.to-top:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
+.to-top:hover { border-color: var(--accent); }
 .to-top svg { display: block; }
 
 @media (prefers-reduced-motion: reduce) {
