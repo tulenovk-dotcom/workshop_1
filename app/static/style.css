@@ -1411,7 +1411,7 @@ input:focus, select:focus, textarea:focus {
   box-shadow: 0 1px 4px rgba(20, 40, 60, 0.18);
 }
 .view-switch button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.near-me { gap: 8px; }
+.near-me { gap: 8px; min-height: 52px; }
 
 /* Карта стоит на месте карточек. isolation - чтобы слои карты не всплывали
    над меню шапки. */
@@ -1572,7 +1572,11 @@ input:focus, select:focus, textarea:focus {
      страницу можно пролистать, не сдвигая карту. */
   .catalog-map { height: 460px; }
   .map-sheet { top: 450px; }
-  .view-switch, .map-tools .btn { flex: 1 1 100%; }
+  /* Переключатель и «Рядом» в одной строке, сообщение - под ними. */
+  .view-switch { flex: 1 1 0; min-width: 0; }
+  .view-switch button { padding: 0 6px; gap: 6px; }
+  .map-tools .near-me { flex: 0 0 auto; padding: 0 14px; }
+  .map-status { flex-basis: 100%; }
 }
 
 /* --- Кнопки --- */
