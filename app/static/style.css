@@ -1,3 +1,31 @@
+/* Manrope с дорисованными казахскими буквами и знаком тенге
+   (tools/build_manrope_kz.py). Меняете файл - меняйте и его имя: браузеры
+   держат старый в кеше. */
+@font-face {
+  font-family: "Manrope KZ";
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/manrope-kz-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Manrope KZ";
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/manrope-kz-600.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Manrope KZ";
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/manrope-kz-700.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Manrope KZ";
+  font-weight: 800;
+  font-display: swap;
+  src: url("fonts/manrope-kz-800.woff2") format("woff2");
+}
+
 :root {
   /* Спокойный синий вместо почти чёрного: сайт для родителей должен
      выглядеть дружелюбно. Зелёный по-прежнему не трогаем - он на сайте
@@ -68,14 +96,14 @@
   --red: #9b2c2c;
   --red-bg: #fbe9e9;
 
-  /* Nunito: округлый гротеск, мягче прежнего Manrope. */
-  --font-display: "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-  --font-text: "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  /* Manrope, как на halykbank.kz: выбор владельца 24.12.2026. */
+  --font-display: "Manrope KZ", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-text: "Manrope KZ", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
 
   /* Насыщенности заданы токенами, а не числами по месту. Раньше это было
      жизненно важно: казахская версия была набрана Onest, который рисует
      те же числа жирнее, и для неё держались свои значения. С 07.11.2026
-     обе версии набраны Nunito, и значения общие. Токены оставлены: если
+     обе версии набраны одним шрифтом, и значения общие. Токены оставлены: если
      гарнитуру когда-нибудь снова разведут по языкам, менять придётся
      пять строк, а не полсотни правил. */
   --w-regular: 400;

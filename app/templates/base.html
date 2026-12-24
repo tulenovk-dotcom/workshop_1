@@ -84,12 +84,12 @@
   <link rel="apple-touch-icon" href="{{ static_url('favicon/apple-touch-icon.png') }}">
   <link rel="manifest" href="{{ manifest_url() }}">
   <meta name="theme-color" content="#2b5a8c">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  {# Один шрифт на обе версии. Nunito знает все девять казахских букв -
-     ә, ғ, қ, ң, ө, ұ, ү, һ, і, - проверено замером, поэтому второй
-     гарнитуры для казахских страниц больше не нужно. #}
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
+  {# Шрифт лежит на своём сервере (24.12.2026), к Google страница не
+     обращается. Описан в начале style.css; два веса грузятся заранее, чтобы
+     текст не перерисовывался. Адреса без версии, как в самом CSS: иначе
+     браузер скачает файл дважды. #}
+  <link rel="preload" href="/static/fonts/manrope-kz-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/manrope-kz-700.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{ static_url('style.css') }}">
 </head>
 <body>

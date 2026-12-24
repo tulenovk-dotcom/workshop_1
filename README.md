@@ -6,7 +6,7 @@
 модерации.
 
 Стек: Python + FastAPI, SQLite, Jinja2, чистый CSS (без фреймворков).
-Шрифты — Literata и Golos Text, подключаются с Google Fonts.
+Шрифт — Manrope с казахскими буквами, лежит в `app/static/fonts/`.
 Интерфейс на русском языке, адаптивный под телефон.
 
 ## Запуск
