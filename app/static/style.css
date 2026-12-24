@@ -1784,6 +1784,14 @@ input:focus, select:focus, textarea:focus {
 .plan-text .plan-lead { font-size: 1rem; font-weight: var(--w-semibold); color: var(--text); }
 .plan-text .plan-note { margin-top: 4px; font-size: 0.82rem; }
 
+/* Условия продвижения под строкой «Подробнее». Строка высотой с палец,
+   текст внутри набран как остальные пояснения варианта. */
+.plan-more { justify-self: start; }
+.plan-more summary { width: fit-content; padding: 10px 0; cursor: pointer; color: var(--accent); font-size: 0.93rem; font-weight: var(--w-semibold); }
+.plan-more summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.plan-more > span { display: block; }
+.plan-more > span + span { margin-top: 8px; }
+
 /* Таблетка срока: сверху срок и сумма, под ними цена в месяц. Селекторы
    с .plan-text, чтобы перебить общее правило .plan-text span. */
 .plan-text .month-option > span { flex-direction: column; align-items: flex-start; gap: 0; }
