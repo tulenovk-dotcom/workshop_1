@@ -1047,8 +1047,8 @@ input:focus, select:focus, textarea:focus {
   overflow: visible;
 }
 
-/* Город и возраст рядом. Город чуть шире: названия длиннее. */
-.quick-pair { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 10px; }
+/* Город и возраст рядом. */
+.quick-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 
 .quick-filters .field { padding: 0; }
 
@@ -1072,6 +1072,19 @@ input:focus, select:focus, textarea:focus {
 }
 
 .quick-filters .field input { padding-right: 14px; }
+
+/* В узких полях родная стрелка браузера съедает место, и «12 жастан
+   жоғары» обрезалось. Стрелка своя, поля уже. */
+.quick-pair .field select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 0 26px 0 11px;
+  font-size: 0.95rem;
+  text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 18 18' fill='none' stroke='%232b5a8c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 6.75 9 11.25l4.5-4.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+}
 
 .quick-filters .field input:focus,
 .quick-filters .field select:focus {
