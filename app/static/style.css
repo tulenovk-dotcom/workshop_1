@@ -1424,7 +1424,7 @@ input:focus, select:focus, textarea:focus {
 .catalog-map img.leaflet-tile {
   width: 257px !important;
   height: 257px !important;
-  mix-blend-mode: normal; /* Leaflet складывает цвета, и нахлёст белеет */
+  mix-blend-mode: normal !important; /* Leaflet складывает цвета, и нахлёст белеет */
 }
 
 .catalog-map {
