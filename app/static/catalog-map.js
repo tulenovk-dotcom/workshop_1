@@ -129,7 +129,11 @@
 
   function buildMap() {
     map = window.L.map(box, { scrollWheelZoom: false });
-    window.L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    // Адреса с буквами a, b, c, а не общий tile.openstreetmap.org: 24.12.2026
+    // с компьютера владельца общий адрес не открывался, и вместо карты было
+    // серое поле с точками. С буквами картинки приходили.
+    window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      subdomains: "abc",
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
     }).addTo(map);
