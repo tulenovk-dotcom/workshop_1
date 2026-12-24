@@ -37,10 +37,11 @@
     <h2 class="visually-hidden">{{ t('Что вам подойдёт?') }}</h2>
 
     {#- Два главных вопроса в одну строку (24.12.2026): раньше панель занимала
-        больше половины экрана телефона, и карточки начинались далеко внизу. -#}
+        больше половины экрана телефона, и карточки начинались далеко внизу.
+        Подписи над полями скрыты: их читает только голосовой помощник. -#}
     <div class="quick-pair">
       <div class="field">
-        <label for="city">{{ t('Город') }}</label>
+        <label class="visually-hidden" for="city">{{ t('Город') }}</label>
         <select id="city" name="city">
           <option value="">{{ t('Все города') }}</option>
           {% for c in cities %}
@@ -50,9 +51,9 @@
       </div>
 
       <div class="field">
-        <label for="age">{{ t('Возраст ребёнка') }}</label>
+        <label class="visually-hidden" for="age">{{ t('Возраст ребёнка') }}</label>
         <select id="age" name="age">
-          <option value="">{{ t('Любой') }}</option>
+          <option value="">{{ t('Возраст') }}</option>
           {% for code, label, low, high in age_ranges %}
             <option value="{{ code }}" {% if raw.age == code %}selected{% endif %}>{# полная казахская подпись не влезает в узкое поле #}{{ t('Старше 12') if code == '12+' else t(label) }}</option>
           {% endfor %}
