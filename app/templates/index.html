@@ -25,6 +25,11 @@
         <strong>{{ t('Не знаете, что искать?') }}</strong>
         <span>{{ t('Ответьте на 3 вопроса, подскажем, к кому идти') }}</span>
       </span>
+      {#- Кружок-кнопка: без него плашка читалась как объявление, и было не
+          видно, что на неё нажимают. Нажимается вся плашка целиком. -#}
+      <span class="helper-link-go" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 18 18" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6.75 4.5 11.25 9l-4.5 4.5"></path></svg>
+      </span>
     </a>
   </div>
 

@@ -1020,6 +1020,27 @@ input:focus, select:focus, textarea:focus {
 .helper-link-text strong { font-size: 1.02rem; font-weight: var(--w-black); }
 .helper-link-text span { font-size: 0.93rem; color: var(--muted); }
 
+/* Синий кружок со стрелкой: синим на сайте набрано всё, что нажимается. */
+.helper-link-go {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  transition: transform 0.15s ease;
+}
+.helper-link:hover .helper-link-go { transform: translateX(3px); }
+.helper-link:active .helper-link-go { background: var(--accent-dark); }
+@media (prefers-reduced-motion: reduce) {
+  .helper-link-go { transition: none; }
+  .helper-link:hover .helper-link-go { transform: none; }
+}
+
 /* Быстрый подбор - белая плита без внутренних линий прежней панели. */
 .filters.quick-filters {
   display: flex;
