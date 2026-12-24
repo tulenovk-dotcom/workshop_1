@@ -962,8 +962,6 @@ input:focus, select:focus, textarea:focus {
   gap: 10px;
 }
 
-.results-count { font-weight: var(--w-semibold); margin: 0 0 12px; }
-
 /* --- Главная: приветствие, быстрый подбор, помощник ---
    Первым человек видит два простых вопроса - город и возраст - и вход
    в помощника. Остальные фильтры свёрнуты. */
@@ -1187,21 +1185,10 @@ input:focus, select:focus, textarea:focus {
 .quick-filters .filter-actions .btn-primary { flex: 1 1 auto; min-height: 54px; font-size: 1.05rem; font-weight: var(--w-black); }
 
 .results-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 16px;
-  margin: 40px 0 0;
-  font-size: var(--step-2);
-}
-
-.results-title .results-count {
-  margin: 0;
+  margin: 32px 0 0;
   font-family: var(--font-text);
-  font-size: 0.95rem;
+  font-size: 1.1rem;
   font-weight: var(--w-bold);
-  color: var(--muted);
   letter-spacing: 0;
 }
 
