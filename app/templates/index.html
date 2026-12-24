@@ -54,7 +54,7 @@
         <select id="age" name="age">
           <option value="">{{ t('Любой') }}</option>
           {% for code, label, low, high in age_ranges %}
-            <option value="{{ code }}" {% if raw.age == code %}selected{% endif %}>{{ t(label) }}</option>
+            <option value="{{ code }}" {% if raw.age == code %}selected{% endif %}>{# полная казахская подпись не влезает в узкое поле #}{{ t('Старше 12') if code == '12+' else t(label) }}</option>
           {% endfor %}
         </select>
       </div>
