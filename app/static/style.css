@@ -630,45 +630,49 @@ a { color: var(--accent); }
   font-size: 0.9rem;
 }
 
-/* Кнопка «наверх». Белый кружок в правом нижнем углу. Появляется, только
-   когда листают вверх и до начала далеко: пока читают вниз, он не ложится
+/* Кнопка «Наверх»: стрелка и слово по центру внизу. Появляется, только
+   когда листают вверх и до начала далеко: пока читают вниз, она не ложится
    на текст. Показывает её скрипт `totop.js`, снимая атрибут hidden; без
    скриптов кнопки нет, и страница листается как обычно.
-   Главные кнопки на странице синие, эта вспомогательная, поэтому белая.
    Лежит ниже окна о тестовом режиме (z-index 50) - окно должно её
    накрывать. */
 .to-top {
   position: fixed;
-  right: max(16px, env(safe-area-inset-right, 0px));
+  left: 50%;
   bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   z-index: 40;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 1px solid var(--edge);
-  border-radius: 50%;
-  background: var(--surface);
-  color: var(--accent);
-  box-shadow: 0 2px 10px rgba(29, 42, 51, 0.14);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 16px 0 12px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--accent);
+  color: #fff;
+  font-family: var(--font-text);
+  font-size: 0.95rem;
+  font-weight: var(--w-semibold);
+  white-space: nowrap;
+  box-shadow: 0 2px 10px rgba(29, 42, 51, 0.24);
   cursor: pointer;
   opacity: 0;
-  transform: translateY(8px);
-  pointer-events: none;
-  transition: opacity 0.18s ease, transform 0.18s ease, background-color 0.18s ease;
+  visibility: hidden;
+  transform: translate(-50%, 8px);
+  transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s, background-color 0.18s ease;
 }
 
-/* Атрибут hidden слабее, чем display: grid выше, поэтому повторяем явно. */
+/* Атрибут hidden слабее, чем display: flex выше, поэтому повторяем явно. */
 .to-top[hidden] { display: none; }
 
 .to-top.is-visible {
   opacity: 1;
-  transform: none;
-  pointer-events: auto;
+  visibility: visible;
+  transform: translate(-50%, 0);
 }
 
-.to-top:hover { border-color: var(--accent); }
+.to-top:hover { background: var(--accent-dark); }
+.to-top:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .to-top svg { display: block; }
 
 @media (prefers-reduced-motion: reduce) {
