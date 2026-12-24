@@ -20,7 +20,8 @@
   --warm-bg: #fff6e3;
   --warm-line: #f2d79a;
   --warm-mark: #f2b84b;
-  /* Золото с бликами: оправа платного варианта в анкете. */
+  /* Золото с бликами: оправа платного варианта в анкете и блока
+     «Продвижение» в каталоге. */
   --gold: linear-gradient(135deg, #b8860b 0%, #f0cf6a 22%, #fff3c4 36%, #d9a520 54%, #a87408 72%, #f3d57a 88%, #c8961a 100%);
   --gold-soft: linear-gradient(180deg, #fbeab0, #ecc95f);
   --gold-glow: rgba(214, 160, 30, 0.38);
@@ -1969,8 +1970,10 @@ input:focus, select:focus, textarea:focus {
   padding: 16px;
   /* Тёплая заливка - те же токены, что у плашки «Не знаете, что искать?»:
      второй жёлтый на сайте заводить незачем. */
-  background: var(--warm-bg);
-  border: 1.5px solid var(--warm-line);
+  /* Золотая оправа та же, что у платного варианта в анкете. */
+  border: 3px solid transparent;
+  background: linear-gradient(var(--warm-bg), var(--warm-bg)) padding-box, var(--gold) border-box;
+  box-shadow: 0 0 18px 2px var(--gold-glow);
   border-radius: var(--r-block);
 }
 
