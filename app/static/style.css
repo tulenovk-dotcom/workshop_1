@@ -15,6 +15,8 @@
      подключений. Светлее акцента, но ещё виден на белом: у
      --accent-soft на фоне страницы столбик пропадал бы. */
   --accent-pale: #9dbadb;
+  /* Дорожка переключателя «Список / Карта». */
+  --switch-bg: #e1e8ef;
 
   /* Тёплая плашка помощника «Помогите выбрать». */
   --warm-bg: #fff6e3;
@@ -1377,17 +1379,134 @@ input:focus, select:focus, textarea:focus {
 .map-status { margin: 0; flex: 1 1 260px; font-size: var(--step--1); color: var(--muted); }
 .map-status:empty { display: none; }
 
-.catalog-map {
-  height: 440px;
-  margin: 0 0 18px;
-  border: 1px solid var(--line);
+/* «Список / Карта»: выбранная половина белая и приподнята. */
+.view-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-width: 280px;
+  padding: 4px;
+  border-radius: calc(var(--r-control) + 2px);
+  background: var(--switch-bg);
+}
+.view-switch button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: none;
   border-radius: 12px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: var(--w-bold);
+  cursor: pointer;
+}
+.view-switch button:hover { color: var(--accent-dark); }
+.view-switch button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--accent-dark);
+  box-shadow: 0 1px 4px rgba(20, 40, 60, 0.18);
+}
+.view-switch button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.near-me { gap: 8px; }
+
+/* Карта стоит на месте карточек. isolation - чтобы слои карты не всплывали
+   над меню шапки. */
+.map-open [data-list-part] { display: none; }
+.map-view { position: relative; isolation: isolate; margin: 0 0 18px; }
+.map-view[hidden] { display: none; }
+.catalog-map {
+  height: 560px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
   overflow: hidden;
   background: var(--bg);
 }
-.catalog-map[hidden] { display: none; }
-.catalog-map .leaflet-popup-content { font: inherit; font-size: 0.9rem; line-height: 1.4; }
-.catalog-map .leaflet-popup-content a { display: inline-block; margin-top: 6px; color: var(--accent); font-weight: var(--w-semibold); }
+.map-note { margin: 10px 0 0; font-size: 0.93rem; color: var(--muted); }
+
+.map-group span {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font: var(--w-black) 0.9rem/1 var(--font-text);
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.35);
+}
+.map-pin span {
+  position: absolute;
+  left: 3px;
+  top: -1px;
+  width: 24px;
+  height: 24px;
+  box-sizing: border-box;
+  border: 2px solid var(--surface);
+  border-radius: 50% 50% 50% 0;
+  background: var(--accent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  transform: rotate(-45deg);
+}
+.map-pin span::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: var(--surface); }
+.map-pin.is-active span { background: var(--red); transform: rotate(-45deg) scale(1.35); transform-origin: 0 100%; }
+.map-group:focus-visible span, .map-pin:focus-visible span { outline: 3px solid var(--text); outline-offset: 2px; }
+
+/* Карточка места поверх нижнего края карты. */
+.map-sheet {
+  position: absolute;
+  z-index: 1100;
+  left: 10px;
+  width: min(420px, calc(100% - 20px));
+  max-height: 320px;
+  overflow-y: auto;
+  box-sizing: border-box;
+  background: var(--surface);
+  border-radius: 18px;
+  box-shadow: 0 8px 30px rgba(20, 40, 60, 0.3);
+  /* Низ карточки у низа карты (560px), хотя под картой ещё строка. */
+  top: calc(560px - 10px);
+  transform: translateY(-100%);
+}
+.map-sheet[hidden] { display: none; }
+.map-sheet-close {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  z-index: 1;
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.map-card {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  align-items: center;
+  padding: 14px;
+}
+.map-card + .map-card { border-top: 1px solid var(--line); }
+.map-card > * { grid-column: 2 / -1; margin: 0; }
+.map-card > .logo-img { grid-column: 1; grid-row: 1 / span 3; align-self: start; width: 56px; max-width: 56px; height: 56px; font-size: 1.1rem; }
+.map-card > .pc-name { padding-right: 34px; font-size: 1.02rem; }
+.map-card > .pc-line, .map-card > .pc-city { font-size: 0.88rem; font-weight: var(--w-regular); color: var(--muted); text-align: left; }
+.map-card .pc-key { display: none; }
+.map-card > .pc-city span { display: inline; margin-left: 6px; }
+.map-card > .badges { grid-column: 1 / -1; margin-top: 6px; gap: 5px; }
+.map-card > .badges .badge:nth-child(n+4) { display: none; }
+.map-card > .pc-price { grid-column: 1 / -1; margin-top: 4px; text-align: left; }
+.map-card > .btn-cta, .map-card > .phone-form { grid-column: 1 / 3; width: 100%; margin-top: 8px; box-sizing: border-box; }
+.map-card .phone-form .btn { width: 100%; }
+.map-card > .pc-more { grid-column: 3; margin: 8px 0 0; }
 
 .pc-distance { margin: 0; font-size: var(--step--1); font-weight: var(--w-semibold); color: var(--text); }
 .pc-distance[hidden] { display: none; }
@@ -1439,8 +1558,11 @@ input:focus, select:focus, textarea:focus {
 .map-link { display: inline-block; margin-left: 8px; font-size: var(--step--1); color: var(--muted); }
 
 @media (max-width: 640px) {
-  .catalog-map { height: 360px; }
-  .map-tools .btn { flex: 1 1 auto; }
+  /* Ниже высоты экрана: сверху и снизу остаётся место, за которое
+     страницу можно пролистать, не сдвигая карту. */
+  .catalog-map { height: 460px; }
+  .map-sheet { top: 450px; }
+  .view-switch, .map-tools .btn { flex: 1 1 100%; }
 }
 
 /* --- Кнопки --- */

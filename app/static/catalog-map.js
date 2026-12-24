@@ -1,9 +1,14 @@
 /* Каталог: карта мест занятий и «Найти ближайшие ко мне».
  *
- * Карта открывается только по кнопке: до нажатия ни библиотека карты, ни
- * картинки OpenStreetMap не загружаются. На карте те же места, что нашлись
- * по фильтрам: и список под картой, и блок продвижения над ним. Места без
- * точки на карте остаются только в списке.
+ * Над каталогом переключатель «Список / Карта». Карта встаёт на место
+ * карточек. До нажатия ни библиотека карты, ни картинки OpenStreetMap не
+ * загружаются. На карте те же места, что нашлись по фильтрам: и каталог, и
+ * блок продвижения. Места без точки остаются только в списке, под картой
+ * сказано, сколько их.
+ *
+ * Близкие места собраны в кружок с числом: нажатие приближает карту. Метка
+ * одного места открывает снизу его карточку. Если места стоят в одной точке
+ * и приближать некуда, снизу открываются карточки всех.
  *
  * «Ближайшие» спрашивают у браузера, где человек находится, и пересортируют
  * список по расстоянию. Расстояние считается здесь же, в браузере: место
@@ -14,14 +19,18 @@
 
   var tools = document.querySelector("[data-map-tools]");
   var box = document.getElementById("catalog-map");
+  var view = document.querySelector("[data-map-view]");
   // Каталог - список под картой. Брать «первый список на странице» нельзя:
   // перед ним может стоять блок продвижения со своими карточками, и карта
   // тогда показывает только платные места.
   var list = document.querySelector("[data-catalog-list]");
-  if (!tools || !box || !list) { return; }
+  if (!tools || !box || !view || !list) { return; }
 
   var text = tools.dataset;
-  var toggle = tools.querySelector("[data-map-toggle]");
+  var listButton = tools.querySelector("[data-view='list']");
+  var mapButton = tools.querySelector("[data-view='map']");
+  var sheet = view.querySelector("[data-map-sheet]");
+  var note = view.querySelector("[data-map-note]");
   var nearButton = tools.querySelector("[data-near-me]");
   var status = tools.querySelector("[data-map-status]");
   // Ни у одного найденного места нет точки - кнопки карты бесполезны,
@@ -35,7 +44,8 @@
   var SURFACE = css.getPropertyValue("--surface").trim() || "#ffffff";
 
   var map = null;
-  var markers = {};
+  var layer = null;       // кружки и метки, перерисовываются при приближении
+  var selected = null;    // номер места, чья карточка открыта снизу
   var youMarker = null;
   var you = null;
 
@@ -91,44 +101,52 @@
     });
   }
 
-  function popupContent(card) {
-    var link = card.querySelector(".pc-name a");
-    var wrap = document.createElement("div");
-    var name = document.createElement("strong");
-    name.textContent = link ? link.textContent : "";
-    wrap.appendChild(name);
-    var city = card.querySelector(".pc-city");
-    if (city) {
-      // Город и район лежат в одном абзаце, но район - в своём <span>, и на
-      // карточке их разводит вёрстка: район стоит отдельной строкой. В
-      // подписи к точке вёрстки нет, и взятый целиком текст слипался в
-      // «АлматыАлмалинский». Поэтому строку собираем сами, через запятую.
-      var district = city.querySelector("span");
-      var parts = [];
-      Array.prototype.forEach.call(city.childNodes, function (node) {
-        if (node === district) { return; }
-        var piece = (node.textContent || "").replace(/\s+/g, " ").trim();
-        if (piece) { parts.push(piece); }
-      });
-      if (district) {
-        var districtText = district.textContent.replace(/\s+/g, " ").trim();
-        if (districtText) { parts.push(districtText); }
-      }
-      var line = document.createElement("div");
-      line.textContent = parts.join(", ");
-      wrap.appendChild(line);
-    }
-    if (link) {
-      var more = document.createElement("a");
-      more.href = link.getAttribute("href");
-      more.textContent = text.textMore;
-      wrap.appendChild(more);
-    }
-    return wrap;
+  // Карточка снизу собирается из частей карточки каталога: фото, название,
+  // вид места, методы, цена и кнопка связи. Кнопка та же самая, поэтому
+  // нажатия попадают в счётчик, как из списка.
+  function sheetCard(card) {
+    var item = document.createElement("div");
+    item.className = "map-card";
+    [".logo-img", ".pc-name", ".badges + .pc-line", ".pc-city", ".pc-distance",
+     ".badges", ".pc-price", ".btn-cta", ".pc-more"].forEach(function (selector) {
+      var part = card.querySelector(selector);
+      if (!part) { return; }
+      // «Позвонить» - кнопка внутри формы, без формы она не работает.
+      var form = part.closest("form");
+      item.appendChild((form || part).cloneNode(true));
+    });
+    return item;
+  }
+
+  function closeSheet() {
+    sheet.hidden = true;
+    sheet.textContent = "";
+    if (selected !== null) { selected = null; draw(); }
+  }
+
+  function openSheet(cards, at) {
+    selected = cards.length === 1 ? cards[0].dataset.providerId : null;
+    sheet.textContent = "";
+    var close = document.createElement("button");
+    close.type = "button";
+    close.className = "map-sheet-close";
+    close.setAttribute("aria-label", text.textClose);
+    close.textContent = "\u00d7";
+    close.addEventListener("click", closeSheet);
+    sheet.appendChild(close);
+    cards.forEach(function (card) { sheet.appendChild(sheetCard(card)); });
+    sheet.hidden = false;
+    sheet.scrollTop = 0;
+    draw();
+    // Метка не должна оказаться под карточкой: ставим её в середину той
+    // части карты, что осталась видна.
+    var free = Math.max(box.clientHeight - sheet.offsetHeight, 90);
+    var pos = map.latLngToContainerPoint(at);
+    map.panBy([pos.x - box.clientWidth / 2, pos.y - (free / 2 + 10)]);
   }
 
   function buildMap() {
-    map = window.L.map(box, { scrollWheelZoom: false });
+    map = window.L.map(box, { scrollWheelZoom: false, zoomSnap: 0.25 });
     // Адреса с буквами a, b, c, а не общий tile.openstreetmap.org: 24.12.2026
     // с компьютера владельца общий адрес не открывался, и вместо карты было
     // серое поле с точками. С буквами картинки приходили.
@@ -138,14 +156,66 @@
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
     }).addTo(map);
 
-    allCards().forEach(function (card) {
-      var p = point(card);
-      if (!p) { return; }
-      markers[card.dataset.providerId] = window.L.circleMarker(p, {
-        radius: 9, weight: 2, color: SURFACE, fillColor: ACCENT, fillOpacity: 1
-      }).bindPopup(popupContent(card)).addTo(map);
-    });
+    map.attributionControl.setPosition("topright");
+    layer = window.L.layerGroup().addTo(map);
+    map.on("zoomend", draw);
+    map.on("click", closeSheet);
     fitView();
+    draw();
+  }
+
+  // Места, что на экране ближе 44 точек друг к другу, собираются вместе.
+  function groups() {
+    var zoom = map.getZoom();
+    var left = allCards().filter(point).map(function (card) {
+      return { card: card, at: point(card), px: map.project(point(card), zoom) };
+    });
+    var result = [];
+    while (left.length) {
+      var first = left[0];
+      var near = [], rest = [];
+      left.forEach(function (item) {
+        (item.px.distanceTo(first.px) < 44 ? near : rest).push(item);
+      });
+      result.push(near);
+      left = rest;
+    }
+    return result;
+  }
+
+  function draw() {
+    if (!map || !layer) { return; }
+    layer.clearLayers();
+    groups().forEach(function (items) {
+      var bounds = window.L.latLngBounds(items.map(function (i) { return i.at; }));
+      var one = items.length === 1;
+      var size = one ? 30 : Math.min(30 + items.length * 0.5, 52);
+      var label = one
+        ? items[0].card.querySelector(".pc-name").textContent.trim()
+        : text.textCount.replace("%s", items.length);
+      var active = one && items[0].card.dataset.providerId === selected;
+      var marker = window.L.marker(one ? items[0].at : bounds.getCenter(), {
+        title: label,
+        alt: label,
+        zIndexOffset: active ? 1000 : 0,
+        icon: window.L.divIcon({
+          className: one ? "map-pin" + (active ? " is-active" : "") : "map-group",
+          html: one ? "<span></span>" : "<span>" + items.length + "</span>",
+          iconSize: [size, size],
+          iconAnchor: one ? [size / 2, size] : [size / 2, size / 2]
+        })
+      });
+      marker.on("click", function () {
+        var target = map.getBoundsZoom(bounds, false, window.L.point(80, 80));
+        if (one || map.getZoom() >= 17 || target <= map.getZoom()) {
+          openSheet(items.map(function (i) { return i.card; }), marker.getLatLng());
+        } else {
+          closeSheet();
+          map.fitBounds(bounds, { padding: [40, 40], maxZoom: 17 });
+        }
+      });
+      marker.addTo(layer);
+    });
   }
 
   function fitView() {
@@ -169,27 +239,37 @@
     } else if (points.length === 1) {
       map.setView(points[0], 14);
     } else {
-      map.fitBounds(points, { padding: [30, 30], maxZoom: 15 });
+      map.fitBounds(points, { padding: [24, 24], maxZoom: 15 });
     }
   }
 
-  function setOpen(open) {
-    box.hidden = !open;
-    toggle.textContent = open ? text.textHide : text.textShow;
-    toggle.setAttribute("aria-expanded", open ? "true" : "false");
+  function showNote() {
+    var all = allCards();
+    var onMap = all.filter(point).length;
+    note.hidden = onMap === all.length;
+    note.textContent = text.textPartial
+      .replace("%s", onMap).replace("%s", all.length);
   }
 
-  toggle.addEventListener("click", function () {
-    if (!box.hidden) { setOpen(false); return; }
+  function setOpen(open) {
+    view.hidden = !open;
+    // Карточки прячет класс, а не hidden: hidden на них ставит
+    // catalog-more.js, и снять его здесь значило бы открыть весь список.
+    document.documentElement.classList.toggle("map-open", open);
+    listButton.setAttribute("aria-pressed", open ? "false" : "true");
+    mapButton.setAttribute("aria-pressed", open ? "true" : "false");
+  }
+
+  listButton.addEventListener("click", function () { setOpen(false); });
+
+  mapButton.addEventListener("click", function () {
+    if (!view.hidden) { return; }
     setOpen(true);
-    toggle.disabled = true;
+    showNote();
     loadLeaflet().then(function () {
-      toggle.disabled = false;
-      if (!map) { buildMap(); } else { map.invalidateSize(); fitView(); }
-    }).catch(function () {
-      toggle.disabled = false;
-      setOpen(false);
-    });
+      if (view.hidden) { return; }
+      if (!map) { buildMap(); } else { map.invalidateSize(); }
+    }).catch(function () { setOpen(false); });
   });
 
   function sortByDistance() {
@@ -220,7 +300,7 @@
       you = [pos.coords.latitude, pos.coords.longitude];
       sortByDistance();
       say(text.textSorted);
-      fitView();
+      if (map) { closeSheet(); fitView(); }
     }, function () {
       nearButton.disabled = false;
       say(text.textDenied);
