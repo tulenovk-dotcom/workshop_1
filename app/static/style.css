@@ -20,6 +20,10 @@
   --warm-bg: #fff6e3;
   --warm-line: #f2d79a;
   --warm-mark: #f2b84b;
+  /* Золото с бликами: оправа платного варианта в анкете. */
+  --gold: linear-gradient(135deg, #b8860b 0%, #f0cf6a 22%, #fff3c4 36%, #d9a520 54%, #a87408 72%, #f3d57a 88%, #c8961a 100%);
+  --gold-soft: linear-gradient(180deg, #fbeab0, #ecc95f);
+  --gold-glow: rgba(214, 160, 30, 0.38);
 
   /* Рекламная полоса: тёмный индиго с жёлтой кнопкой. Ни с одним цветом
      сайта не совпадает, поэтому реклама не путается с каталогом и метками
@@ -1748,10 +1752,18 @@ input:focus, select:focus, textarea:focus {
    каталоге (.promo-block): анкета показывает, как будет выглядеть место
    наверху. Синий остаётся у радиокнопок и цен, чтобы выбор читался так же,
    как в бесплатном варианте. */
-.plan-option-promo { background: var(--warm-bg); border-color: var(--warm-line); }
+/* Золотая оправа (24.12.2026): рамка прозрачная, под ней перелив, а
+   тёплая заливка обрезана по внутреннему краю. Правило для наведения и
+   выбора повторяет фон, иначе его перебьёт общее .plan-option:has(). */
+.plan-option-promo,
 .plan-option-promo:hover,
-.plan-option-promo:has(input:checked) { background: var(--warm-bg); border-color: var(--warm-mark); }
-.plan-option-promo:has(> input:checked) { box-shadow: 0 0 0 1.5px var(--warm-mark); }
+.plan-option-promo:has(input:checked) {
+  border: 3px solid transparent;
+  background: linear-gradient(var(--warm-bg), var(--warm-bg)) padding-box, var(--gold) border-box;
+  box-shadow: 0 2px 10px var(--gold-glow);
+}
+/* Вариант выбран - свечение сильнее. */
+.plan-option-promo:has(> input:checked) { box-shadow: 0 0 18px 2px var(--gold-glow); }
 
 /* Плашка «Рекомендуем» сидит верхом на линии платной панели, у левого
    угла: глаз идёт по списку сверху вниз и встречает её раньше самого
@@ -1765,21 +1777,22 @@ input:focus, select:focus, textarea:focus {
   /* Верхом плашка упирается в нижний край панели «Бесплатно»: просвета
      между ними нет, а низ плашки закрывает линию платной панели. 10px -
      это и есть просвет между панелями, .plan-list gap. */
-  top: -10px;
+  top: -13px;
   left: 16px;
   display: inline-flex;
   align-items: center;
   gap: 7px;
   padding: 4px 14px;
   border-radius: 999px;
-  background: var(--warm-line);
+  background: var(--gold-soft);
+  box-shadow: inset 0 0 0 1px #c8961a;
   color: var(--amber-dark);
   font-size: 0.84rem;
   font-weight: var(--w-bold);
   line-height: 1.2;
 }
 
-.plan-flag-star { color: var(--warm-mark); font-size: 1rem; }
+.plan-flag-star { color: var(--amber-dark); font-size: 1rem; }
 
 .plan-text .plan-lead { font-size: 1rem; font-weight: var(--w-semibold); color: var(--text); }
 .plan-text .plan-note { margin-top: 4px; font-size: 0.82rem; }
