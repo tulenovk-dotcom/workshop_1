@@ -1418,8 +1418,10 @@ input:focus, select:focus, textarea:focus {
 .map-open [data-list-part] { display: none; }
 .map-view { position: relative; isolation: isolate; margin: 0 0 18px; }
 .map-view[hidden] { display: none; }
-/* Фон под цвет суши на карте: иначе между квадратами видна белая щель. */
+/* При дробном масштабе между квадратами карты видны белые щели: квадрат на
+   пиксель больше соседа их закрывает. Фон - под цвет суши, на время загрузки. */
 .catalog-map.leaflet-container { background: var(--map-bg); }
+.catalog-map .leaflet-tile { width: 257px !important; height: 257px !important; }
 
 .catalog-map {
   height: 560px;
