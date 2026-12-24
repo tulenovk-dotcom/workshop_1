@@ -17,6 +17,7 @@
   --accent-pale: #9dbadb;
   /* Дорожка переключателя «Список / Карта». */
   --switch-bg: #e1e8ef;
+  --map-bg: #f2efe9;
 
   /* Тёплая плашка помощника «Помогите выбрать». */
   --warm-bg: #fff6e3;
@@ -1417,6 +1418,9 @@ input:focus, select:focus, textarea:focus {
 .map-open [data-list-part] { display: none; }
 .map-view { position: relative; isolation: isolate; margin: 0 0 18px; }
 .map-view[hidden] { display: none; }
+/* Фон под цвет суши на карте: иначе между квадратами видна белая щель. */
+.catalog-map.leaflet-container { background: var(--map-bg); }
+
 .catalog-map {
   height: 560px;
   border: 1px solid var(--line);
