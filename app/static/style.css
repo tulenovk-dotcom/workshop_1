@@ -1421,7 +1421,11 @@ input:focus, select:focus, textarea:focus {
 /* При дробном масштабе между квадратами карты видны белые щели: квадрат на
    пиксель больше соседа их закрывает. Фон - под цвет суши, на время загрузки. */
 .catalog-map.leaflet-container { background: var(--map-bg); }
-.catalog-map .leaflet-tile { width: 257px !important; height: 257px !important; }
+.catalog-map img.leaflet-tile {
+  width: 257px !important;
+  height: 257px !important;
+  mix-blend-mode: normal; /* Leaflet складывает цвета, и нахлёст белеет */
+}
 
 .catalog-map {
   height: 560px;
