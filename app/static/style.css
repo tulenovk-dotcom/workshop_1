@@ -2,12 +2,15 @@
   /* Спокойный синий вместо почти чёрного: сайт для родителей должен
      выглядеть дружелюбно. Зелёный по-прежнему не трогаем - он на сайте
      означает «метод доказан», и кнопки с ним путались бы. */
-  --bg: #f3f6f8;
+  /* Фон страницы белый с 24.12.2026. Блоки отделяет тонкая рамка
+     (--edge), а не тень: на белом тень почти не видна. */
+  --bg: #ffffff;
   --surface: #ffffff;
-  --surface-soft: #f7f9fb;
+  --surface-soft: #f3f6f8;
   --text: #1d2a33;
   --muted: #4f5d68;
   --line: #d5dee6;
+  --edge: 0 0 0 1px var(--line);
   --accent: #2b5a8c;
   --accent-dark: #1f4570;
   --accent-soft: #e6eef7;
@@ -16,7 +19,7 @@
      --accent-soft на фоне страницы столбик пропадал бы. */
   --accent-pale: #9dbadb;
   /* Дорожка переключателя «Список / Карта». */
-  --switch-bg: #e1e8ef;
+  --switch-bg: #edf1f5;
   --map-bg: #f2efe9;
 
   /* Тёплая плашка помощника «Помогите выбрать». */
@@ -26,6 +29,7 @@
   /* Золото с бликами: оправа платного варианта в анкете и блока
      «Продвижение» в каталоге. */
   --gold: linear-gradient(135deg, #b8860b 0%, #f0cf6a 22%, #fff3c4 36%, #d9a520 54%, #a87408 72%, #f3d57a 88%, #c8961a 100%);
+  --promo-bg: #fffdf7;
   --gold-soft: linear-gradient(180deg, #fbeab0, #ecc95f);
   --gold-glow: rgba(214, 160, 30, 0.38);
 
@@ -510,7 +514,7 @@ a { color: var(--accent); }
 .lang-switch a { color: var(--muted); }
 
 .lang-switch a:hover {
-  background: var(--bg);
+  background: var(--surface-soft);
   color: var(--text);
   text-decoration: none;
 }
@@ -581,7 +585,7 @@ a { color: var(--accent); }
   text-decoration: none;
 }
 
-.header-drop-list a:hover { background: var(--bg); }
+.header-drop-list a:hover { background: var(--surface-soft); }
 .header-drop-list a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .header-drop-list .lang-current { background: var(--accent-soft); color: var(--accent); font-weight: var(--w-semibold); }
 .header-drop-list .header-drop-cta { color: var(--accent); font-weight: var(--w-semibold); }
@@ -1044,7 +1048,7 @@ input:focus, select:focus, textarea:focus {
   padding: 22px;
   border: none;
   border-radius: var(--r-block);
-  box-shadow: 0 6px 24px rgba(43, 90, 140, 0.09);
+  box-shadow: var(--edge);
   overflow: visible;
 }
 
@@ -1248,7 +1252,7 @@ input:focus, select:focus, textarea:focus {
   background: var(--surface);
   border: none;
   border-radius: var(--r-block);
-  box-shadow: 0 4px 16px rgba(43, 90, 140, 0.07);
+  box-shadow: var(--edge);
 }
 
 .podbor-step legend {
@@ -1324,7 +1328,7 @@ input:focus, select:focus, textarea:focus {
   padding: 20px;
   background: var(--surface);
   border-radius: var(--r-block);
-  box-shadow: 0 4px 16px rgba(43, 90, 140, 0.07);
+  box-shadow: var(--edge);
 }
 
 .advice h2 { margin: 0 0 10px; font-size: 1.12rem; }
@@ -1419,7 +1423,7 @@ input:focus, select:focus, textarea:focus {
   border: 1px solid var(--line);
   border-radius: var(--r-control);
   overflow: hidden;
-  background: var(--bg);
+  background: var(--surface-soft);
 }
 .map-note { margin: 10px 0 0; font-size: 0.93rem; color: var(--muted); }
 
@@ -1626,7 +1630,7 @@ input:focus, select:focus, textarea:focus {
   padding: 18px;
   border: none;
   border-radius: var(--r-block);
-  box-shadow: 0 4px 16px rgba(43, 90, 140, 0.07);
+  box-shadow: var(--edge);
   align-items: start;
 }
 
@@ -2075,11 +2079,10 @@ input:focus, select:focus, textarea:focus {
      поэтому урезанное поле блока читалось как перекос: по бокам широко,
      внизу почти впритык. */
   padding: 16px;
-  /* Тёплая заливка - те же токены, что у плашки «Не знаете, что искать?»:
-     второй жёлтый на сайте заводить незачем. */
+  /* Заливка едва тёплая: на белой странице блок держит золотая оправа. */
   /* Золотая оправа та же, что у платного варианта в анкете. */
   border: 3px solid transparent;
-  background: linear-gradient(var(--warm-bg), var(--warm-bg)) padding-box, var(--gold) border-box;
+  background: linear-gradient(var(--promo-bg), var(--promo-bg)) padding-box, var(--gold) border-box;
   box-shadow: 0 0 18px 2px var(--gold-glow);
   border-radius: var(--r-block);
 }
@@ -2143,7 +2146,7 @@ input:focus, select:focus, textarea:focus {
 .card.provider-card.is-verified {
   position: relative;
   padding-top: 46px;
-  box-shadow: inset 0 0 0 2px var(--green), 0 4px 16px rgba(43, 90, 140, 0.07);
+  box-shadow: inset 0 0 0 2px var(--green);
 }
 .pc-ribbon { position: absolute; top: 0; left: 0; margin: 0; }
 .pc-ribbon .badge-verified {
@@ -2477,7 +2480,7 @@ tr[hidden] { display: none; }
   display: flex;
   align-items: center;
   padding: 0 12px;
-  background: var(--bg);
+  background: var(--surface-soft);
   color: var(--muted);
   font-weight: var(--w-medium);
   border: 1px solid var(--line);
@@ -3205,7 +3208,7 @@ tr[hidden] { display: none; }
   padding: 14px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: var(--bg);
+  background: var(--surface-soft);
 }
 
 .data-actions .field { margin-bottom: 12px; }
@@ -3224,7 +3227,7 @@ tr[hidden] { display: none; }
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: var(--bg);
+  background: var(--surface-soft);
   font-size: 0.93rem;
 }
 
