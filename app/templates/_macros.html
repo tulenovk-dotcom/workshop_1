@@ -24,12 +24,12 @@
   {% endif %}
 {% endmacro %}
 
-{#- Значок «Документы проверены»: хотя бы один документ (диплом,
+{#- Значок «Документы предоставлены»: хотя бы один документ (диплом,
     сертификат, лицензия) проверен командой и не истёк. Названия самих
     документов на сайте не показываются - только значок. -#}
 {% macro docs_badge() %}
-  <span class="badge badge-verified" title="{{ t('Диплом, сертификат или лицензию проверила команда erekshe.kz') }}">
-    <svg class="badge-verified-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3.2 8.6l3 3 6.6-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>{{ t('Документы проверены') }}</span>
+  <span class="badge badge-verified" title="{{ t('Диплом, сертификат или лицензия предоставлены команде erekshe.kz') }}">
+    <svg class="badge-verified-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3.2 8.6l3 3 6.6-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>{{ t('Документы предоставлены') }}</span>
 {%- endmacro %}
 
 {# Одна сумма или «от–до». Пусто, если не указано ни то ни другое. #}
@@ -104,7 +104,7 @@
 {% macro provider_card(p, methods, matched=None, total=0) %}
   <article class="card provider-card{% if p.docs_verified %} is-verified{% endif %}" data-provider-id="{{ p.id }}"
            {% if p.lat is not none and p.lng is not none %}data-lat="{{ p.lat }}" data-lng="{{ p.lng }}"{% endif %}>
-    {#- Лента «Документы проверены» в левом верхнем углу и зелёная рамка
+    {#- Лента «Документы предоставлены» в левом верхнем углу и зелёная рамка
         карточки (выбор владельца 12.12.2026, вариант 4). -#}
     {% if p.docs_verified %}<p class="pc-ribbon">{{ docs_badge() }}</p>{% endif %}
     <div class="pc-media">

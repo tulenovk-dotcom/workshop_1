@@ -534,7 +534,7 @@ def seed_if_empty(with_demo: bool = False) -> None:
             if status != "pending":
                 crud.set_review_status(conn, review_id, status)
 
-        # Документы для значка «Документы проверены»: две карточки без
+        # Документы для значка «Документы предоставлены»: две карточки без
         # продвижения с проверенными документами и одна «на проверке»
         # (значка нет). Файлов у демо-документов нет.
         for provider_id, kind, title, issuer, year, status in TEST_DOCUMENTS:

@@ -2112,7 +2112,7 @@ input:focus, select:focus, textarea:focus {
 .ev-limited { background: var(--amber-bg); color: var(--amber); border-color: #f0dcae; }
 .ev-none { background: var(--red-bg); color: var(--red); border-color: #eec4c4; }
 
-/* Значок «Документы проверены»: пилюля с галочкой, залитая зелёным, -
+/* Значок «Документы предоставлены»: пилюля с галочкой, залитая зелёным, -
    чтобы не путать с бледными метками «метод доказан». */
 .badge-verified {
   display: inline-flex;

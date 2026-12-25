@@ -21,7 +21,7 @@
       {% if provider.specialty %}<p class="provider-specialty">{{ t(provider.specialty) }}</p>{% endif %}
       {% if provider.docs_verified %}
         <p class="provider-verified">{{ ui.docs_badge() }}
-          <span class="provider-verified-note">{{ t('Документы предоставлены и проверены командой erekshe.kz. Это не гарантия качества услуг.') }}
+          <span class="provider-verified-note">{{ t('Мы сверили документы с данными карточки. Подлинность не проверяем, это не гарантия качества услуг.') }}
             <a href="{{ url('/safety') }}#znachok">{{ t('Подробнее') }}</a></span></p>
       {% endif %}
     </div>
