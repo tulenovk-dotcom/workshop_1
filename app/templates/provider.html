@@ -16,7 +16,7 @@
 
   <div class="provider-head">
     {{ ui.logo(provider, 'lg') }}
-    <div>
+    <div class="provider-head-text">
       <h1>{{ provider.name }}</h1>
       {% if provider.specialty %}<p class="provider-specialty">{{ t(provider.specialty) }}</p>{% endif %}
       {% if provider.docs_verified %}

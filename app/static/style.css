@@ -1747,6 +1747,22 @@ input:focus, select:focus, textarea:focus {
 
 .provider-head h1 { margin: 0 0 4px; }
 .provider-head .provider-specialty { margin: 0; }
+/* На телефоне значок документов с пояснением стоит под логотипом во всю
+   ширину: рядом с логотипом надпись «Документы предоставлены» не помещалась
+   и сдвигала страницу вбок. */
+@media (max-width: 640px) {
+  .provider-head:has(> .provider-head-text) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 0 16px;
+  }
+  .provider-head-text { display: contents; }
+  .provider-head > .logo-img { grid-row: 1 / span 2; }
+  .provider-head-text > h1,
+  .provider-head-text > .provider-specialty { grid-column: 2; }
+  .provider-head-text > .provider-verified { grid-column: 1 / -1; margin-top: 12px; }
+}
 
 .table-name { display: flex; gap: 10px; align-items: flex-start; }
 
