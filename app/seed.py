@@ -148,7 +148,8 @@ TEST_PROVIDERS = [
         "description": "Бесплатные занятия по государственному социальному "
         "заказу: дефектолог, логопед, работа с родителями. Нужна очередь и "
         "заключение ПМПК.",
-        "methods": ["defect", "speech", "parent"],
+        # Семь методов: на них проверяется метка «ещё N» в списке на телефоне.
+        "methods": ["defect", "speech", "parent", "aba", "pecs", "art", "ergo"],
     },
     {
         "provider_type": "specialist",

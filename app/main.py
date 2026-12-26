@@ -24,7 +24,7 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import ads, crud, growth, payments, promo, renewal, geo, sources
+from . import ads, crud, growth, payments, promo, renewal, geo, similar, sources
 from . import documents as docs
 from .clarity import CLARITY_PROJECT_ID, should_record
 from .database import DB_PATH, db_session, init_db, read_or_create_secret
@@ -1248,22 +1248,38 @@ def provider_ld(request: Request, provider, city_slug: str | None) -> Markup:
     })
 
 
+def provider_context(conn, request: Request, provider, review: str = "") -> dict:
+    """Всё, что нужно странице карточки. Одно на обычное открытие и на
+    ответ с номером телефона без скриптов: страница должна быть той же."""
+    in_city = crud.search_providers(
+        conn, {"city": provider["city"], "age_range": similar.age_range(provider)}
+    ) if provider["city"] else []
+    methods_map = crud.methods_for_providers(
+        conn, list({provider["id"], *(row["id"] for row in in_city)})
+    )
+    methods_map = {pid: offered_methods(rows) for pid, rows in methods_map.items()}
+    page = CITY_PAGES.get(provider["city"], {})
+    return {
+        "provider": provider,
+        "methods": methods_map[provider["id"]],
+        "reviews": crud.published_reviews(conn, provider["id"]),
+        "review_status": review,
+        # Город в карточке ведёт на страницу города, если она есть.
+        "city_slug": page.get("slug"),
+        "city_in": page.get("in_kk" if request_lang(request) == "kk" else "in_ru"),
+        "similar_places": similar.pick(
+            provider, in_city, methods_map, promo.now_local().date().isoformat()
+        ),
+    }
+
+
 @app.get("/providers/{provider_id}", response_class=HTMLResponse)
 def provider_detail(request: Request, provider_id: int, review: str = ""):
     with db_session() as conn:
         provider = crud.get_provider(conn, provider_id)
         if provider is None:
             raise HTTPException(status_code=404, detail="Запись не найдена")
-        context = {
-            "provider": provider,
-            "methods": offered_methods(
-                crud.methods_for_providers(conn, [provider_id])[provider_id]
-            ),
-            "reviews": crud.published_reviews(conn, provider_id),
-            "review_status": review,
-            # Город в карточке ведёт на страницу города, если она есть.
-            "city_slug": CITY_PAGES.get(provider["city"], {}).get("slug"),
-        }
+        context = provider_context(conn, request, provider, review)
         context["structured_data"] = provider_ld(
             request, provider, context["city_slug"]
         )
@@ -1313,16 +1329,9 @@ def show_phone(request: Request, provider_id: int, src: str = "card"):
                 {"phone": provider["phone"], "tel": phone_link(provider["phone"])},
                 headers={"Cache-Control": "no-store"},
             )
-        context = {
-            "provider": provider,
-            "methods": offered_methods(
-                crud.methods_for_providers(conn, [provider_id])[provider_id]
-            ),
-            "reviews": crud.published_reviews(conn, provider_id),
-            "review_status": "",
-            "show_phone": allowed,
-            "phone_limited": not allowed,
-        }
+        context = provider_context(conn, request, provider)
+        context["show_phone"] = allowed
+        context["phone_limited"] = not allowed
     response = render(request, "provider.html", context)
     if not allowed:
         response.status_code = 429

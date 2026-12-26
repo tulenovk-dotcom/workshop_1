@@ -32,3 +32,41 @@
   if (document.fonts && document.fonts.ready) { document.fonts.ready.then(check); }
   check();
 })();
+
+/* Кнопки связи внизу экрана телефона.
+ *
+ * Появляются, когда верхние кнопки ушли вверх из вида, и прячутся, когда те
+ * снова видны: две одинаковые пары на экране не нужны. Пока человек пишет
+ * отзыв, панели нет - вместе с клавиатурой она закрыла бы поле.
+ * На компьютере панель скрыта стилями.
+ */
+(function () {
+  "use strict";
+
+  var bar = document.getElementById("contact-bar");
+  var actions = document.getElementById("contact-actions");
+  if (!bar || !actions || !("IntersectionObserver" in window)) { return; }
+
+  var passed = false;
+  var typing = false;
+
+  function update() {
+    bar.hidden = !passed || typing;
+    document.documentElement.classList.toggle("has-contact-bar", !bar.hidden);
+  }
+
+  new IntersectionObserver(function (entries) {
+    var entry = entries[entries.length - 1];
+    passed = !entry.isIntersecting && entry.boundingClientRect.bottom <= 0;
+    update();
+  }).observe(actions);
+
+  var form = document.querySelector(".review-form");
+  if (form) {
+    form.addEventListener("focusin", function (event) {
+      typing = event.target.matches("input:not([type=checkbox]), textarea, select");
+      update();
+    });
+    form.addEventListener("focusout", function () { typing = false; update(); });
+  }
+})();

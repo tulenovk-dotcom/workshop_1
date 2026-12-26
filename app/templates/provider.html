@@ -39,7 +39,7 @@
     <p class="notice notice-warn">{{ t('Слишком много запросов. Попробуйте через минуту.') }}</p>
   {% endif %}
   {% if provider.whatsapp or provider.phone %}
-  <div class="actions">
+  <div class="actions" id="contact-actions">
     {% if provider.whatsapp %}
       {# Ссылка идёт через /go: сайт отмечает переход и перенаправляет
          в WhatsApp. Для посетителя разницы нет. #}
@@ -56,7 +56,6 @@
     <p class="provider-description is-clamped" id="provider-description">{{ provider.description|trim }}</p>
     <button type="button" class="link-button" id="description-more" hidden>{{ t('Читать полностью') }}</button>
     <noscript><style>.provider-description.is-clamped { display: block; overflow: visible; }</style></noscript>
-    <script src="{{ static_url('card.js') }}" defer></script>
   {% endif %}
 
   {% if provider.district or provider.address or provider.website or provider.instagram or provider.has_state_funding %}
@@ -184,5 +183,48 @@
     </p>
   </form>
   </details>
+
+  {# Не подошло это место - вот куда смотреть дальше. Правила отбора
+     в app/similar.py; в карточке с продвижением блока нет. #}
+  {% if similar_places %}
+  <section class="similar" aria-labelledby="similar-title">
+    <h2 id="similar-title">{% if city_in %}{{ t('Ещё места %(city)s')|format(city=city_in) }}{% else %}{{ t('Ещё места в этом городе') }}{% endif %}</h2>
+    <ul class="similar-list">
+      {% for p in similar_places %}
+        <li>
+          <a class="similar-item" href="{{ url('/providers/' ~ p.id) }}">
+            {{ ui.logo(p, 'sm') }}
+            <span class="similar-text">
+              {% if p.reviews_count %}{{ ui.rating(p.rating_avg, p.reviews_count) }}{% endif %}
+              <span class="similar-name">{{ p.name }}</span>
+              <span class="similar-kind">{{ t(PROVIDER_TYPES.get(p.provider_type, p.provider_type)) }}
+                {%- if p.specialty %}, {{ t(p.specialty)|lower }}{% endif %}
+                {%- if p.age_from is not none or p.age_to is not none %}, {{ t('дети %s')|format(ui.age_line(p)|trim) }}{% endif %}</span>
+              <span class="similar-price">{{ ui.price_line(p) }}</span>
+            </span>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+    {% if city_slug %}
+      <a class="btn btn-second similar-all" href="{{ url('/' ~ city_slug) }}">{{ t('Все места %(city)s')|format(city=city_in) }}</a>
+    {% endif %}
+  </section>
+  {% endif %}
 </article>
+
+{# Кнопки связи внизу экрана, только на телефоне. Появляются, когда верхние
+   ушли из вида (card.js); без скриптов остаются только верхние. #}
+{% if provider.whatsapp or provider.phone %}
+<div class="contact-bar" id="contact-bar" role="group" aria-label="{{ t('Связаться') }}" hidden>
+  {% if provider.whatsapp %}
+    <a class="btn btn-whatsapp" href="{{ url('/go/whatsapp/' ~ provider.id) }}"
+       target="_blank" rel="nofollow noopener">{{ t('Написать в WhatsApp') }}</a>
+  {% endif %}
+  {% if provider.phone %}
+    {{ ui.phone_button(provider, 'btn-second' if provider.whatsapp else 'btn-primary', show_phone) }}
+  {% endif %}
+</div>
+{% endif %}
+<script src="{{ static_url('card.js') }}" defer></script>
 {% endblock %}

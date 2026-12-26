@@ -121,10 +121,15 @@
       <h2 class="pc-name"><a href="{{ url('/providers/' ~ p.id) }}">{{ p.name }}</a></h2>
 
       <div class="badges">
+        {#- На телефоне видны первые четыре метода (сначала доказанные) и
+            метка «ещё N», на компьютере все. Пять методов не сворачиваем:
+            «ещё 1» заняло бы столько же места, сколько сам метод. -#}
+        {% set short = methods|length > 5 %}
         {% for m in methods %}
-          <span class="badge {{ EVIDENCE_LEVELS[m.evidence_level].css }}"
+          <span class="badge {{ EVIDENCE_LEVELS[m.evidence_level].css }}{% if short and loop.index > 4 %} badge-extra{% endif %}"
                 title="{{ t(EVIDENCE_LEVELS[m.evidence_level].label) }}">{{ method_text(m) }}</span>
         {% endfor %}
+        {% if short %}<span class="badge badge-more">{{ t('ещё %s')|format(methods|length - 4) }}</span>{% endif %}
       </div>
 
       <p class="pc-line">
