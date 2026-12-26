@@ -147,7 +147,13 @@
         {#- Плашка сидит верхом на линии панели, у левого угла. Звезда -
             знак, а не украшение: по ней вариант находится глазами раньше,
             чем прочитан текст. Читалке экрана она не нужна. -#}
+        {#- Пока действует прежняя цена, вместо плашки во всю ширину панели
+            стоит полоса со сроком. После срока плашка возвращается сама. -#}
+        {% if promo_price_ends_soon() %}
+        <span class="plan-deadline"><b>{{ t('Успейте до 31 января') }}</b><span>{{ t('Потом будет дороже') }}</span></span>
+        {% else %}
         <span class="plan-flag"><span class="plan-flag-star" aria-hidden="true">★</span>{{ t('Рекомендуем') }}</span>
+        {% endif %}
         <input type="radio" name="plan" value="promo"
                {% if form.plan == 'promo' %}checked{% endif %}>
         <span class="plan-text">

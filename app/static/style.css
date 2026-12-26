@@ -1915,6 +1915,23 @@ input:focus, select:focus, textarea:focus {
 
 .plan-flag-star { color: var(--amber-dark); font-size: 1rem; }
 
+/* Полоса «Успейте до 31 января» во всю ширину платной панели, под золотой
+   линией. Отрицательные отступы гасят поля .plan-option (16px и 18px),
+   скругление - внутренний край рамки: радиус панели минус её толщина. */
+.plan-option-promo:has(> .plan-deadline) { flex-wrap: wrap; }
+.plan-option-promo:has(> .plan-deadline) > .plan-text { flex: 1 1 0; min-width: 0; }
+.plan-deadline {
+  flex: 0 0 calc(100% + 36px);
+  margin: -16px -18px 2px;
+  padding: 14px 18px;
+  border-radius: calc(var(--r-control) - 3px) calc(var(--r-control) - 3px) 0 0;
+  background: var(--red);
+  color: #fff;
+  line-height: 1.2;
+}
+.plan-deadline b { display: block; font-size: 1.45rem; font-weight: var(--w-black); }
+.plan-deadline span { display: block; margin-top: 4px; font-weight: var(--w-semibold); }
+
 .plan-text .plan-lead { font-size: 1rem; font-weight: var(--w-semibold); color: var(--text); }
 .plan-text .plan-note { margin-top: 4px; font-size: 0.82rem; }
 

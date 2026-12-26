@@ -55,6 +55,7 @@ from .reference import (
     PROMO_PLANS,
     PROMO_PLAN_CODES,
     promo_plan,
+    promo_price_ends_soon,
     AGE_RANGE_BOUNDS,
     AGE_RANGES,
     APPLICANT_KINDS,
@@ -705,6 +706,9 @@ def ad_due_count() -> int:
 templates.env.globals.update(
     ADMIN_PHONE=ADMIN_PHONE,
     PROMO_PLANS=PROMO_PLANS,
+    # Вызывается при каждом показе страницы: сайт работает без перезапуска
+    # неделями, и посчитанное при старте осталось бы на странице навсегда.
+    promo_price_ends_soon=lambda: promo_price_ends_soon(payments.today_local()),
     PROVIDER_TYPES=PROVIDER_TYPES,
     CITIES=CITIES,
     CITY_NAMES=CITY_NAMES,
