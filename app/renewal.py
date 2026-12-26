@@ -152,7 +152,8 @@ def first_text(name, until, stats, today=None, days=30):
     """Первое сообщение: аналитика и предложение продлить.
 
     `stats` - словарь shows, opens, clicks, opens_usual, clicks_usual за
-    последние `days` дней, как на странице «Оплаты».
+    последние `days` дней, как на странице «Оплаты». `clicks` = None -
+    нажатия за этот срок ещё не посчитаны, строки о них не будет.
     """
     left = payments.days_left(until, today)
     lines = [
@@ -168,10 +169,14 @@ def first_text(name, until, stats, today=None, days=30):
             % stats.get("shows", 0),
             "- %s раз родители открыли вашу карточку.%s"
             % (stats.get("opens", 0), _compare(stats.get("opens", 0), stats.get("opens_usual"))),
-            "- %s раз родители нажали «Связаться», чтобы написать или позвонить вам.%s"
-            % (stats.get("clicks", 0), _compare(stats.get("clicks", 0), stats.get("clicks_usual"))),
-            "",
         ]
+        # None - нажатия за весь этот срок ещё не посчитаны, о них молчим.
+        if stats.get("clicks", 0) is not None:
+            lines.append(
+                "- %s раз родители нажали «Связаться», чтобы написать или позвонить вам.%s"
+                % (stats.get("clicks", 0), _compare(stats.get("clicks", 0), stats.get("clicks_usual")))
+            )
+        lines.append("")
     else:
         # Чисел пока нет (например, показы ещё не считались) - нули клиенту
         # не показываем, говорим о том, что даёт продвижение.
@@ -201,11 +206,12 @@ def repeat_text(name, until, stats, number, today=None, days=30):
     opener = REPEAT_OPENERS[(max(1, number) - 1) % len(REPEAT_OPENERS)] % name
     lines = [opener, "Продвижение %s." % _status(until, left)]
     if _has_numbers(stats):
-        lines.append(
-            "За %d дней: %s показов наверху каталога, %s открытий карточки,"
-            " %s нажатий «Связаться»."
-            % (days, stats.get("shows", 0), stats.get("opens", 0), stats.get("clicks", 0))
+        numbers = "За %d дней: %s показов наверху каталога, %s открытий карточки" % (
+            days, stats.get("shows", 0), stats.get("opens", 0)
         )
+        if stats.get("clicks", 0) is not None:
+            numbers += ", %s нажатий «Связаться»" % stats.get("clicks", 0)
+        lines.append(numbers + ".")
     lines.append("Продлить: %s. Подскажите, продлеваем?" % plans_line())
     return "\n".join(lines)
 
