@@ -82,7 +82,15 @@
   <link rel="icon" href="{{ static_url('favicon/favicon.ico') }}" sizes="any">
   <link rel="icon" href="{{ static_url('favicon/favicon-32.png') }}" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="{{ static_url('favicon/apple-touch-icon.png') }}">
+  {# У админки свой ярлык: он открывает сразу её, и на нём бывает кружок с
+     числом (app/push.py). У посетителей ярлык обычный. #}
+  {% set in_admin = request.url.path.startswith('/admin') %}
+  {% if request.url.path.startswith('/admin') %}
+  <link rel="manifest" href="/admin/app.webmanifest">
+  <meta name="apple-mobile-web-app-title" content="Erekshe админка">
+  {% else %}
   <link rel="manifest" href="{{ manifest_url() }}">
+  {% endif %}
   <meta name="theme-color" content="#2b5a8c">
   {# Шрифт лежит на своём сервере (24.12.2026), к Google страница не
      обращается. Описан в начале style.css; два веса грузятся заранее, чтобы
@@ -263,5 +271,10 @@
 </button>
 <script src="{{ static_url('totop.js') }}" defer></script>
 <script src="{{ static_url('header.js') }}" defer></script>
+{% if request.session.get('admin') %}
+<script src="{{ static_url('admin-badge.js') }}" defer data-signed-in data-count="{{ waiting_count() }}"></script>
+{% elif request.url.path.startswith('/admin') %}
+<script src="{{ static_url('admin-badge.js') }}" defer></script>
+{% endif %}
 </body>
 </html>

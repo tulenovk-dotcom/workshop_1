@@ -6,6 +6,7 @@ venv/
 catalog.db
 .env
 .secret_key
+.push_key
 .ip_salt
 app/static/uploads/
 # Справочник местоположений DB-IP: больше 100 МБ, качается командой

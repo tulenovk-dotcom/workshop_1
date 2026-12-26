@@ -107,6 +107,35 @@
   {% endif %}
 </section>
 
+{#- Кружок с числом на ярлыке админки. Что показать, решает admin-badge.js:
+    на ярлыке - кнопки, в обычном браузере - как этот ярлык сделать. Без
+    скриптов блока нет: включать уведомления тогда нечем. -#}
+{% if push_key() %}
+<section class="push-setup" data-push="{{ push_key() }}" aria-labelledby="push-title">
+  <h2 id="push-title">Кружок на ярлыке</h2>
+  <p>Красный кружок показывает, сколько новых заявок и отзывов ждут проверки.
+    Проверили запись - число убавится, когда вы откроете админку с этого ярлыка.</p>
+  <p role="status" data-push-status>Проверяем это устройство…</p>
+  <div data-push-steps hidden>
+    <ol data-push-for="phone" hidden>
+      <li>Откройте эту страницу в Safari и нажмите «Поделиться», затем «На экран „Домой“».</li>
+      <li>Откройте новый ярлык «Erekshe админка» и войдите.</li>
+      <li>В этом же блоке нажмите «Включить уведомления».</li>
+    </ol>
+    <ol data-push-for="computer" hidden>
+      <li>Откройте эту страницу в Safari и выберите в меню «Файл», затем «Добавить в Dock».</li>
+      <li>Откройте «Erekshe админка» из Dock и войдите.</li>
+      <li>В этом же блоке нажмите «Включить уведомления».</li>
+    </ol>
+  </div>
+  <div class="row-actions">
+    <button type="button" class="btn btn-primary" data-push-do="on" hidden>Включить уведомления</button>
+    <button type="button" class="btn btn-small" data-push-do="test" hidden>Прислать проверочное</button>
+    <button type="button" class="btn btn-small" data-push-do="off" hidden>Выключить</button>
+  </div>
+</section>
+{% endif %}
+
 <h2>Все записи каталога</h2>
 <p class="admin-summary">
   Всего записей: {{ providers|length }} · Методов в справочнике:

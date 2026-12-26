@@ -10,7 +10,7 @@ from html import escape
 from pathlib import Path
 from urllib.parse import quote
 
-from fastapi import FastAPI, Form, HTTPException, Query, Request
+from fastapi import Body, FastAPI, Form, HTTPException, Query, Request
 from fastapi.responses import (
     FileResponse,
     HTMLResponse,
@@ -24,7 +24,7 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import ads, crud, growth, payments, promo, renewal, geo, similar, sources
+from . import ads, crud, growth, payments, promo, push, renewal, geo, similar, sources
 from . import documents as docs
 from .clarity import CLARITY_PROJECT_ID, should_record
 from .database import DB_PATH, db_session, init_db, read_or_create_secret
@@ -660,6 +660,12 @@ def manifest_url() -> str:
     return f"/site.webmanifest?v={static_version(MANIFEST_NAME)}"
 
 
+def waiting_count() -> int:
+    """Число для кружка на ярлыке админки (см. app/push.py)."""
+    with db_session() as conn:
+        return crud.waiting_count(conn)
+
+
 def moderation_counts() -> dict:
     """Сколько всего ждёт проверки. Меню админки показывает счётчик на
     каждой странице, поэтому считаем здесь, а не в каждом обработчике."""
@@ -743,6 +749,8 @@ templates.env.globals.update(
     health_markers=health_markers,
     static_url=static_url,
     manifest_url=manifest_url,
+    waiting_count=waiting_count,
+    push_key=push.public_key,
 )
 
 
@@ -1411,6 +1419,7 @@ def add_review(
             },
         )
         crud.create_consent(conn, consent_data("review", review_id, request))
+    push.notify("review", SITE_URL)
     return local_redirect(request, f"/providers/{provider_id}?review=ok#reviews")
 
 
@@ -2059,6 +2068,7 @@ async def application_create(request: Request):
     except Exception:
         # Оповещение не должно мешать приёму заявки.
         pass
+    push.notify("application", SITE_URL)
 
     sent = "/dlya-specialistov/sent"
     if wants_promo:
@@ -2127,8 +2137,79 @@ def admin_login(request: Request, login: str = Form(""), password: str = Form(""
 
 @app.get("/admin/logout")
 def admin_logout(request: Request):
+    # Вышли из админки - уведомления на это устройство больше не идут.
+    if endpoint := request.session.get("push"):
+        with db_session() as conn:
+            crud.delete_push_subscription(conn, endpoint)
     request.session.clear()
     return RedirectResponse("/", status_code=REDIRECT)
+
+
+# --- Ярлык админки: кружок с числом и уведомления (app/push.py) --------------
+
+@app.get("/admin/app.webmanifest", include_in_schema=False)
+def admin_manifest() -> JSONResponse:
+    """Манифест ярлыка админки. Отличается от общего именем и тем, что
+    открывает сразу админку: в ярлыке нет адресной строки, и с главной
+    страницы до входа было бы не добраться."""
+    manifest = json.loads(
+        (BASE_DIR / "static" / MANIFEST_NAME).read_text(encoding="utf-8")
+    )
+    manifest.update(
+        id="/admin", start_url="/admin", scope="/",
+        name="Erekshe админка", short_name="Erekshe админка",
+    )
+    return JSONResponse(manifest, media_type="application/manifest+json")
+
+
+@app.get("/admin/push/sw.js", include_in_schema=False)
+def admin_push_worker() -> FileResponse:
+    # Адрес глубже, чем /admin, поэтому область действия разрешается явно.
+    return FileResponse(
+        BASE_DIR / "static" / "admin-sw.js",
+        media_type="text/javascript",
+        headers={"Service-Worker-Allowed": "/admin", "Cache-Control": "no-cache"},
+    )
+
+
+def require_admin_json(request: Request) -> None:
+    if not request.session.get("admin"):
+        raise HTTPException(status_code=401, detail="Нужен вход в админку")
+
+
+@app.get("/admin/push/count")
+def admin_push_count(request: Request) -> JSONResponse:
+    require_admin_json(request)
+    return JSONResponse({"count": waiting_count()}, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/admin/push/on")
+def admin_push_on(request: Request, data: dict = Body(...)):
+    require_admin_json(request)
+    keys = data.get("keys")
+    keys = keys if isinstance(keys, dict) else {}
+    endpoint, p256dh, auth = data.get("endpoint"), keys.get("p256dh"), keys.get("auth")
+    if not push.is_available() or not push.valid_subscription(endpoint, p256dh, auth):
+        raise HTTPException(status_code=400, detail="Устройство не подошло")
+    with db_session() as conn:
+        crud.save_push_subscription(conn, endpoint, p256dh, auth)
+    request.session["push"] = endpoint
+    return {"ok": True}
+
+
+@app.post("/admin/push/off")
+def admin_push_off(request: Request, data: dict = Body(...)):
+    require_admin_json(request)
+    with db_session() as conn:
+        crud.delete_push_subscription(conn, str(data.get("endpoint") or ""))
+    request.session.pop("push", None)
+    return {"ok": True}
+
+
+@app.post("/admin/push/test")
+def admin_push_test(request: Request):
+    require_admin_json(request)
+    return {"accepted": push.send_all("test", SITE_URL, only=request.session.get("push", ""))}
 
 
 @app.get("/admin", response_class=HTMLResponse)

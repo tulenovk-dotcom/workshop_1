@@ -501,6 +501,34 @@ def new_applications_count(conn: sqlite3.Connection) -> int:
     return int(row["n"])
 
 
+def waiting_count(conn: sqlite3.Connection) -> int:
+    """Число для кружка на ярлыке админки: новые заявки и отзывы на проверке."""
+    return new_applications_count(conn) + pending_count(conn)
+
+
+# --- Устройства администратора для уведомлений (app/push.py) ----------------
+
+def push_subscriptions(conn: sqlite3.Connection) -> list[sqlite3.Row]:
+    return conn.execute(
+        "SELECT * FROM push_subscriptions ORDER BY created_at"
+    ).fetchall()
+
+
+def save_push_subscription(
+    conn: sqlite3.Connection, endpoint: str, p256dh: str, auth: str
+) -> None:
+    conn.execute(
+        "INSERT INTO push_subscriptions (endpoint, p256dh, auth, created_at)"
+        " VALUES (?, ?, ?, ?) ON CONFLICT(endpoint) DO UPDATE"
+        " SET p256dh = excluded.p256dh, auth = excluded.auth",
+        (endpoint, p256dh, auth, now_iso()),
+    )
+
+
+def delete_push_subscription(conn: sqlite3.Connection, endpoint: str) -> None:
+    conn.execute("DELETE FROM push_subscriptions WHERE endpoint = ?", (endpoint,))
+
+
 def applications_from_ip_last_hour(conn: sqlite3.Connection, ip_hash: str) -> int:
     since = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat(
         timespec="seconds"

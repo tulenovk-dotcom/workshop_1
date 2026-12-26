@@ -3237,6 +3237,15 @@ tr[hidden] { display: none; }
 
 .moderation-text { font-size: 0.93rem; }
 
+/* Кружок на ярлыке админки: тихий блок под модерацией, без своей рамки. */
+.push-setup { max-width: 42rem; margin-bottom: 28px; }
+.push-setup h2 { margin-top: 0; }
+.push-setup p { margin: 0 0 10px; }
+.push-setup [data-push-status] { font-weight: 600; }
+.push-setup ol { margin: 0 0 12px; padding-left: 1.3em; }
+.push-setup li { margin-bottom: 6px; }
+.push-setup .btn[hidden] { display: none; }
+
 /* --- Оплаты продвижения ---
    Страница - счёт, а не витрина: таблицы те же, что у статистики, и суммы
    выровнены по разряду. Выделен один блок - «Кому написать», потому что

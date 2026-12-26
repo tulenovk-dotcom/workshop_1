@@ -412,6 +412,16 @@ CREATE TABLE IF NOT EXISTS documents (
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
+
+-- Устройства администратора, на которые уходят уведомления о новых заявках
+-- и отзывах (app/push.py). Данных посетителей здесь нет.
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+    -- Адрес устройства в службе уведомлений и ключи для шифрования.
+    endpoint TEXT PRIMARY KEY,
+    p256dh TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
 """
 
 # Индексы создаются после миграций: на старой базе колонка с хешем адреса
