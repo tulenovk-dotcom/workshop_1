@@ -134,6 +134,7 @@
         <th>Название</th>
         <th>Где заниматься</th>
         <th>Город</th>
+        <th>Размещена</th>
         <th>Оплата</th>
         <th>Оценка</th>
         <th>Действия</th>
@@ -155,6 +156,7 @@
           </td>
           <td>{{ PROVIDER_TYPES.get(p.provider_type, p.provider_type) }}</td>
           <td>{{ p.city }}</td>
+          <td>{{ p.created_at|local_date }}</td>
           <td>{{ PRICING.get(p.pricing, p.pricing) }}</td>
           <td>{{ ui.rating(p.rating_avg, p.reviews_count) }}</td>
           <td>

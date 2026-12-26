@@ -12,6 +12,10 @@
 {# Значения полей: у существующей записи свои, у новой - заготовка из заявки. #}
 {% set fd = provider or prefill %}
 
+{% if provider %}
+  <p class="admin-summary">Размещена на сайте {{ provider.created_at|local_date }}</p>
+{% endif %}
+
 {% if from_application %}
   <p class="notice notice-ok">Форма заполнена по заявке
     № {{ from_application }}. Карточка появится в каталоге только после
