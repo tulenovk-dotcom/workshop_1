@@ -342,7 +342,7 @@
     <label class="checkbox">
       <input type="checkbox" name="repeat_ok" value="1"
              {% if repeat_cards %}required{% endif %} {% if form.repeat_ok %}checked{% endif %}>
-      {{ t('Это другой филиал или другой специалист, отправить заявку') }}
+      <span>{{ t('Это другой филиал или другой специалист, отправить заявку') }}</span>
     </label>
   </div>
 
@@ -419,7 +419,7 @@
       <input type="checkbox" name="consent" value="1" required
              {% if form.consent %}checked{% endif %}>
       {% set policy = '<a href="' ~ url('/privacy') ~ '" target="_blank" rel="noopener">' ~ t('политику конфиденциальности') ~ '</a>' %}
-      {{ t('Я согласен на обработку персональных данных, указанных в заявке, и принимаю %s')|format(policy)|safe }} *
+      <span>{{ t('Я согласен на обработку персональных данных, указанных в заявке, и принимаю %s')|format(policy)|safe }} *</span>
     </label>
   </div>
 

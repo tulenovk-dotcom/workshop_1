@@ -5,7 +5,7 @@
 
 {% macro logo(provider, size) %}
   {% if provider.logo_path %}
-    <img class="logo-img logo-{{ size }}" src="{{ provider.logo_path }}"
+    <img class="logo-img logo-{{ size }}" src="{{ provider.logo_path|thumb }}"
          alt="Фото или логотип: {{ provider.name }}" loading="lazy">
   {% else %}
     {% set h = provider.name|hue %}

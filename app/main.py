@@ -88,6 +88,7 @@ from .reference import (
     normalize_city,
 )
 from .seed import seed_if_empty
+from .thumbs import UPLOAD_NAME, UPLOAD_URL, make_thumb, remove_thumb, thumb_url
 from .timeutil import KZ_TIME, local_date, local_time
 from .useragent import device_from_agent, looks_like_bot
 from .version import current_commit
@@ -215,6 +216,21 @@ app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
 
+@app.get("/thumb/{name}")
+def upload_thumb(name: str):
+    """Уменьшенная копия фото или логотипа карточки (см. app/thumbs.py).
+    Не вышло уменьшить - отправляем за оригиналом, картинка не пропадает."""
+    if not UPLOAD_NAME.fullmatch(name) or not (UPLOAD_DIR / name).is_file():
+        raise HTTPException(status_code=404, detail="Картинка не найдена")
+    path = make_thumb(UPLOAD_DIR, name)
+    if path is None:
+        return RedirectResponse(UPLOAD_URL + name, status_code=302)
+    return FileResponse(
+        path, media_type="image/webp",
+        headers={"Cache-Control": "public, max-age=2592000"},
+    )
+
+
 def format_price(value) -> str:
     if value is None:
         return ""
@@ -274,7 +290,7 @@ def user_agent(request: Request) -> str:
 
 # Админка - это администратор, а не посетитель, и в счёт не идёт.
 UNCOUNTED_PREFIXES = (
-    "/static", "/admin", "/favicon", "/robots.txt", "/sitemap.xml",
+    "/static", "/thumb/", "/admin", "/favicon", "/robots.txt", "/sitemap.xml",
     "/site.webmanifest",
 )
 
@@ -602,6 +618,7 @@ templates.env.filters["local_date"] = local_date
 templates.env.filters["price"] = format_price
 templates.env.filters["initials"] = initials
 templates.env.filters["hue"] = name_hue
+templates.env.filters["thumb"] = thumb_url
 templates.env.filters["wa_link"] = wa_link
 templates.env.filters["site_link"] = site_link
 templates.env.filters["instagram_link"] = instagram_link
@@ -823,7 +840,7 @@ GONE_PREFIXES = ("/api/", "/settings/", "/dashboard/", "/trades/")
 # Что под префиксом не живёт: админка, статика и служебные файлы. Они одни
 # на весь сайт, и второй их копии на казахском быть не должно.
 NO_PREFIX_PATHS = (
-    "/admin", "/static", "/robots.txt", "/sitemap.xml", "/favicon.ico",
+    "/admin", "/static", "/thumb/", "/robots.txt", "/sitemap.xml", "/favicon.ico",
     "/site.webmanifest", "/lang",
 )
 
@@ -3783,6 +3800,7 @@ def remove_upload(logo_path: str) -> None:
     name = logo_path.rsplit("/", 1)[-1]
     if name:
         (UPLOAD_DIR / name).unlink(missing_ok=True)
+        remove_thumb(UPLOAD_DIR, name)
 
 
 @app.post("/admin/data/{subject_type}/{record_id}/{action}")
