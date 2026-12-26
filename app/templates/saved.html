@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+
+{#- Сохранённые места. Список живёт в браузере посетителя, поэтому страница
+    приходит пустой, а строки подставляет saved.js. По ссылке вида
+    /saved#203-55 открывается чужой, присланный список: он показывается
+    отдельно и свой не затирает. -#}
+{% block title %}{{ t('Сохранённые места') }}{% endblock %}
+{% block description %}{{ t('Места для занятий с ребёнком, отобранные в каталоге erekshe.kz.') }}{% endblock %}
+
+{% block content %}
+<p class="breadcrumbs"><a href="{{ url('/') }}">← {{ t('Вернуться к каталогу') }}</a></p>
+
+<section class="saved" id="saved-page" data-source="{{ url('/saved/list') }}" data-url="{{ url('/saved') }}"
+         data-message="{{ t('Места для занятий с ребёнком:') }}">
+  <h1 data-saved-state="own empty loading error">{{ t('Сохранённые места') }}</h1>
+  <h1 data-saved-state="shared" hidden>{{ t('Вам прислали список мест') }}</h1>
+  <p class="saved-note" data-saved-state="own" hidden>{{ t('Список хранится в этом телефоне или компьютере.') }}</p>
+
+  <noscript><p class="notice notice-warn">{{ t('Чтобы сохранять места, включите в браузере JavaScript.') }}</p></noscript>
+  <p class="saved-note" data-saved-state="loading" role="status" hidden>{{ t('Загружаем список') }}</p>
+  <div data-saved-state="empty" hidden>
+    <p>{{ t('Здесь пока пусто. Нажмите на сердечко в карточке, и место появится в этом списке.') }}</p>
+    <a class="btn btn-primary" href="{{ url('/') }}">{{ t('Открыть каталог') }}</a>
+  </div>
+  <div data-saved-state="error" hidden>
+    <p class="notice notice-warn">{{ t('Список не загрузился. Проверьте интернет и попробуйте снова.') }}</p>
+    <button type="button" class="btn btn-primary" id="saved-retry">{{ t('Попробовать снова') }}</button>
+  </div>
+
+  <ul class="place-list" id="saved-list"></ul>
+
+  <div data-saved-state="own" hidden>
+    <a class="btn btn-primary saved-main" id="saved-send" href="https://wa.me/" target="_blank" rel="nofollow noopener">{{ t('Отправить список в WhatsApp') }}</a>
+    <p class="saved-note">{{ t('Отправьте себе или близким: по ссылке список откроется на любом телефоне.') }}</p>
+  </div>
+  <div data-saved-state="shared" hidden>
+    <button type="button" class="btn btn-primary saved-main" id="saved-keep">{{ t('Сохранить всё себе') }}</button>
+  </div>
+</section>
+{% endblock %}

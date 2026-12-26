@@ -1,0 +1,3 @@
+{%- import "_macros.html" as ui with context -%}
+{% for p in places %}<li>{{ ui.place_row(p) }}{{ ui.save_button(p) }}</li>
+{% endfor %}

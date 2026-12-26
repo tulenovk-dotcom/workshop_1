@@ -1039,6 +1039,33 @@ def index(
     return render(request, "index.html", context)
 
 
+# Сколько мест помещается в сохранённый список и в ссылку на него. Столько же
+# в saved.js. Предел нужен, чтобы одной ссылкой нельзя было выгрузить каталог.
+SAVED_LIMIT = 20
+
+
+@app.get("/saved", response_class=HTMLResponse)
+def saved_page(request: Request):
+    """Сохранённые места. Список хранится в браузере посетителя, поэтому
+    страница пустая, а строки запрашивает скрипт. Поисковику она не нужна."""
+    response = render(request, "saved.html", {})
+    response.headers["X-Robots-Tag"] = "noindex"
+    return response
+
+
+@app.post("/saved/list", response_class=HTMLResponse)
+def saved_list(request: Request, ids: str = Form("")):
+    """Строки для страницы /saved по номерам карточек («203-55-187»).
+
+    Номера приходят в теле запроса, а не в адресе: так список посетителя не
+    остаётся в журналах. Телефонов в ответе нет.
+    """
+    wanted = list(dict.fromkeys(re.findall(r"[0-9]{1,9}", ids[:400])))[:SAVED_LIMIT]
+    with db_session() as conn:
+        places = [crud.get_provider(conn, int(number)) for number in wanted]
+    return render(request, "_saved_list.html", {"places": [p for p in places if p]})
+
+
 @app.get("/podbor", response_class=HTMLResponse)
 def podbor(
     request: Request,

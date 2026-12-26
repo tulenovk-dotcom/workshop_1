@@ -51,6 +51,13 @@
     {% endif %}
   </div>
   {% endif %}
+  {# Обе кнопки показывает saved.js: без скриптов они ничего не сделают. #}
+  <div class="card-tools">
+    {{ ui.save_button(provider, label=True) }}
+    <button type="button" class="tool-btn" data-share="{{ url('/providers/' ~ provider.id) }}" data-title="{{ provider.name }}" hidden>
+      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3.5M7.5 7.5 12 3l4.5 4.5M5 12v8h14v-8"/></svg>
+      {{ t('Поделиться') }}</button>
+  </div>
 
   {% if provider.description %}
     <p class="provider-description is-clamped" id="provider-description">{{ provider.description|trim }}</p>
@@ -189,20 +196,10 @@
   {% if similar_places %}
   <section class="similar" aria-labelledby="similar-title">
     <h2 id="similar-title">{% if city_in %}{{ t('Ещё места %(city)s')|format(city=city_in) }}{% else %}{{ t('Ещё места в этом городе') }}{% endif %}</h2>
-    <ul class="similar-list">
+    <ul class="place-list">
       {% for p in similar_places %}
         <li>
-          <a class="similar-item" href="{{ url('/providers/' ~ p.id) }}">
-            {{ ui.logo(p, 'sm') }}
-            <span class="similar-text">
-              {% if p.reviews_count %}{{ ui.rating(p.rating_avg, p.reviews_count) }}{% endif %}
-              <span class="similar-name">{{ p.name }}</span>
-              <span class="similar-kind">{{ t(PROVIDER_TYPES.get(p.provider_type, p.provider_type)) }}
-                {%- if p.specialty %}, {{ t(p.specialty)|lower }}{% endif %}
-                {%- if p.age_from is not none or p.age_to is not none %}, {{ t('дети %s')|format(ui.age_line(p)|trim) }}{% endif %}</span>
-              <span class="similar-price">{{ ui.price_line(p) }}</span>
-            </span>
-          </a>
+          {{ ui.place_row(p) }}
         </li>
       {% endfor %}
     </ul>

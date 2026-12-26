@@ -98,6 +98,35 @@
   {% endif %}
 {% endmacro %}
 
+{# Сердечко: контур - не сохранено, закрашено - сохранено (стилями по
+   aria-pressed). #}
+{% macro heart(size=22) %}<svg class="heart" width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" aria-hidden="true" focusable="false" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20.5S3.5 15.6 3.5 9.4A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8.500 2.400C20.500 15.600 12 20.500 12 20.500z"/></svg>{% endmacro %}
+
+{#- «Сохранить». Скрыта, пока saved.js не убедится, что браузер умеет
+    запоминать. label - с подписью (в карточке), без неё - одно сердечко. -#}
+{% macro save_button(provider, label=False) %}
+  <button type="button" class="{{ 'tool-btn' if label else 'save-btn' }}" data-save="{{ provider.id }}" aria-pressed="false"
+          {% if not label %}aria-label="{{ t('Сохранить') }}: {{ provider.name }}"{% endif %} hidden>
+    {{- heart() }}{% if label %}<span data-save-label>{{ t('Сохранить') }}</span>{% endif -%}
+  </button>
+{%- endmacro %}
+
+{#- Место занятий одной строкой: блок «Ещё места» в карточке и страница
+    «Сохранённые места». -#}
+{% macro place_row(p) %}
+  <a class="place-row" href="{{ url('/providers/' ~ p.id) }}">
+    {{ logo(p, 'sm') }}
+    <span class="place-text">
+      {% if p.reviews_count %}{{ rating(p.rating_avg, p.reviews_count) }}{% endif %}
+      <span class="place-name">{{ p.name }}</span>
+      <span class="place-kind">{{ t(PROVIDER_TYPES.get(p.provider_type, p.provider_type)) }}
+        {%- if p.specialty %}, {{ t(p.specialty)|lower }}{% endif %}
+        {%- if p.age_from is not none or p.age_to is not none %}, {{ t('дети %s')|format(age_line(p)|trim) }}{% endif %}</span>
+      <span class="place-price">{{ price_line(p) }}</span>
+    </span>
+  </a>
+{%- endmacro %}
+
 {#- Карточка места занятий в списке. Одна на каталог и помощника, чтобы одно
     и то же место выглядело одинаково. matched - пункты помощника, которые
     это место закрывает; total - сколько пунктов человек выбрал. -#}
@@ -137,7 +166,7 @@
         {{ t(PROVIDER_TYPES.get(p.provider_type, p.provider_type)) }}{% if p.specialty %}, <span class="pc-nowrap">{{ t(p.specialty) }}</span>{% endif %}
         {% if p.is_test %}<span class="chip chip-test">{{ t('тестовая запись') }}</span>{% endif %}
       </p>
-      <p class="pc-line"><span class="pc-key">{{ t('Возраст детей') }}:</span> {{ age_line(p) }}</p>
+      <div class="pc-line pc-line-save"><span><span class="pc-key">{{ t('Возраст детей') }}:</span> {{ age_line(p) }}</span>{{ save_button(p) }}</div>
       {% if p.has_state_funding %}
         <p class="pc-line pc-line-accent">{{ t('Есть гос. финансирование') }}</p>
       {% endif %}

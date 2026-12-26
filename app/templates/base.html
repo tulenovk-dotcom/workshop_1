@@ -135,6 +135,9 @@
           {% endif %}
         {%- endfor -%}
       </p>
+      <a class="saved-link" href="{{ url('/saved') }}" data-saved-link hidden>
+        {{- ui.heart(20) }}<span class="visually-hidden">{{ t('Сохранённые места') }}:</span>
+        <span class="saved-count" data-saved-count></span></a>
       <a class="btn-outline" href="{{ url('/dlya-specialistov') }}">{{ t('Разместиться в каталоге') }}</a>
       {% if request.session.get('admin') %}
         <a class="auth-link auth-link-quiet" href="/admin">{{ t('Админка') }}</a>
@@ -146,6 +149,9 @@
        а этот блок скрыт на компьютере. Раскрывается без скриптов
        (details), header.js лишь закрывает список нажатием мимо него. #}
     <div class="header-compact">
+      <a class="saved-link" href="{{ url('/saved') }}" data-saved-link hidden>
+        {{- ui.heart(20) }}<span class="visually-hidden">{{ t('Сохранённые места') }}:</span>
+        <span class="saved-count" data-saved-count></span></a>
       <details class="header-drop">
         <summary class="header-drop-btn" aria-label="{{ t('Язык сайта') }}: {{ LANGUAGES[lang] }}">
           {{ LANGUAGES[lang] }}
@@ -235,6 +241,11 @@
   <script src="{{ static_url('notice.js') }}" defer></script>
 {% endif %}
 <script src="{{ static_url('phone.js') }}" defer></script>
+<div id="saved-config" hidden data-save="{{ t('Сохранить') }}" data-saved="{{ t('Сохранено') }}"
+     data-full="{{ t('Можно сохранить до 20 мест. Уберите лишние из списка.') }}"
+     data-none="{{ t('Сначала сохраните хотя бы одно место.') }}"
+     data-kept="{{ t('Список сохранён') }}"></div>
+<script src="{{ static_url('saved.js') }}" defer></script>
 {# Кнопка «наверх». Страницы каталога и таблицы в админке длинные, и
    листать обратно к началу долго. Кнопку показывает скрипт, когда
    листают вверх, а до начала далеко; без скриптов её нет, и страница
