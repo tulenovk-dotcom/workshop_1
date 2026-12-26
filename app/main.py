@@ -378,6 +378,7 @@ async def count_visit(request: Request, call_next):
                     agent,
                     request.headers.get("host", ""),
                 ),
+                from_kazakhstan(ip),
             )
             # Адрес обходит карточки подряд - это программа, даже если она
             # назвалась обычным браузером. Метим и то, что успело записаться.
@@ -391,7 +392,7 @@ async def count_visit(request: Request, call_next):
                 # Сначала свод открытий по вчерашний день включительно,
                 # потом чистка: иначе удалённые записи унесли бы с собой
                 # дни, которых в своде ещё нет.
-                rolled = crud.rollup_card_views(conn, day, kazakhstan_check())
+                rolled = crud.rollup_card_views(conn, day)
                 crud.rollup_traffic(conn, day, kazakhstan_check())
                 if rolled:
                     log.info("Дней в своде открытий прибавилось: %s", rolled)
@@ -411,8 +412,6 @@ def record_click(conn, request: Request, provider_id: int, kind: str, src: str) 
     Мерка та же, что у открытий карточек: подпись браузера, владелец адреса,
     обход карточек подряд и страна. Иначе переходы и открытия считались бы
     по-разному, и доля получалась бы кривой.
-
-    Без справочника мест страну не узнать - тогда переход засчитывается.
     """
     ip = request_ip(request)
     is_bot = (
@@ -420,10 +419,16 @@ def record_click(conn, request: Request, provider_id: int, kind: str, src: str) 
         or geo.hosting(ip)
         or crud.card_sweep(conn, ip)
     )
-    in_kz = kazakhstan_check()
     crud.record_contact_click(
-        conn, provider_id, kind, src, is_bot, in_kz is None or in_kz(ip)
+        conn, provider_id, kind, src, is_bot, from_kazakhstan(ip)
     )
+
+
+def from_kazakhstan(ip: str) -> bool:
+    """Считать ли адрес казахстанским. Без справочника мест - да: иначе
+    счётчики молча встали бы на нуле."""
+    in_kz = kazakhstan_check()
+    return in_kz is None or in_kz(ip)
 
 
 def count_promo_views(conn, request: Request, promoted) -> None:
@@ -733,7 +738,7 @@ def on_startup() -> None:
         docs.remove_document_files(crud.drop_orphan_documents(conn))
         # Свод открытий считается до чистки: журнал сейчас поредеет, а свод
         # должен успеть забрать из него завершённые дни.
-        rolled = crud.rollup_card_views(conn, in_kz=kazakhstan_check())
+        rolled = crud.rollup_card_views(conn)
         crud.rollup_traffic(conn, in_kz=kazakhstan_check())
         # Журнал посещений чистится и при запуске, и раз в сутки из счётчика:
         # если сайт долго не перезапускали, срок хранения всё равно соблюдён.
@@ -2694,16 +2699,12 @@ def admin_clicks(
     # деле открытий этих дней уже никто не знает.
     short_period = period is not None and period <= crud.VISIT_LOG_DAYS
     with db_session() as conn:
-        in_kz = kazakhstan_check()
-        views_from = (
-            "" if short_period
-            else crud.card_views_first_day(conn, only_kz=in_kz is not None)
-        )
+        views_from = "" if short_period else crud.card_views_first_day(conn)
         views_known = short_period or bool(views_from)
         if short_period:
-            views = crud.provider_card_views(conn, period, in_kz)
+            views = crud.provider_card_views(conn, period)
         elif views_known:
-            views = crud.card_views_rolled(conn, period, in_kz)
+            views = crud.card_views_rolled(conn, period)
         else:
             views = {}
         rows = []
@@ -2757,9 +2758,7 @@ def admin_clicks(
             "promo_label": dict(CLICK_PROMO_FILTERS)[promo],
             "views_known": views_known,
             "views_from": views_from,
-            "only_kz": in_kz is not None,
-            "clicks_from": crud.contact_clicks_first_day(conn),
-            "clicks_unplaced": crud.contact_clicks_unplaced(conn),
+            "kz_from": crud.kz_count_from(conn),
             "retention_days": crud.VISIT_LOG_DAYS,
             "rows": rows,
             "clicks_total": sum(int(row["total"]) for row in rows),
@@ -2883,9 +2882,8 @@ def admin_payments(request: Request, saved: int = 0, removed: int = 0,
         # известны открытия карточек: журнал посещений живёт 30 дней.
         payoff_days = crud.VISIT_LOG_DAYS
         shows = crud.promo_views_by_provider(conn, payoff_days)
-        opens = crud.provider_card_views(conn, payoff_days, kazakhstan_check())
+        opens = crud.provider_card_views(conn, payoff_days)
         clicks = crud.contact_clicks_counts(conn, payoff_days)
-        clicks_from = crud.contact_clicks_first_day(conn)
         shows_from = crud.promo_views_first_day(conn)
         starts = crud.provider_start_days(conn)
         # Нажатия на баннер Home Tutors: эти числа обещаны рекламодателю.
@@ -2931,11 +2929,7 @@ def admin_payments(request: Request, saved: int = 0, removed: int = 0,
     # числа, что в таблице «Что дало продвижение».
     payoff_by_id = {item["id"]: item for item in payoff}
     for r in due:
-        stats = dict(payoff_by_id.get(r["id"], {}))
-        # Нажатия без роботов считаются с 26.12.2026. Пока срок не набрался,
-        # клиенту их не пишем: «за 30 дней» было бы неправдой.
-        if not clicks_from or clicks_from > window_start.isoformat():
-            stats["clicks"] = None
+        stats = payoff_by_id.get(r["id"], {})
         r["message"] = renewal.message(
             r["reminder"]["step"], r["name"], r["promo_until"], stats,
             r["reminder"]["sent_count"], today, payoff_days,
@@ -2970,7 +2964,6 @@ def admin_payments(request: Request, saved: int = 0, removed: int = 0,
         "ad_saved": ad_saved,
         "ad_error": ad_error,
         "shows_from": shows_from,
-        "clicks_from": clicks_from,
         "usual_cards": len(free_ids),
     }
     return render(request, "admin/payments.html", context)

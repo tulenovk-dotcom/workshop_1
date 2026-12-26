@@ -203,7 +203,10 @@ CREATE TABLE IF NOT EXISTS visit_log (
     -- Метки из ссылки, если были: utm_source, utm_medium, utm_campaign.
     utm_source TEXT NOT NULL DEFAULT '',
     utm_medium TEXT NOT NULL DEFAULT '',
-    utm_campaign TEXT NOT NULL DEFAULT ''
+    utm_campaign TEXT NOT NULL DEFAULT '',
+    -- 1 - адрес из Казахстана, 0 - из другой страны. Нужно счёту открытий
+    -- карточек. Пусто - запись до 26.12.2026, она считается как раньше.
+    is_kz INTEGER
 );
 
 -- Переходы по кнопкам связи: сколько раз из карточки ушли в WhatsApp,
@@ -223,8 +226,8 @@ CREATE TABLE IF NOT EXISTS contact_clicks (
     source TEXT NOT NULL DEFAULT 'card',
     created_at TEXT NOT NULL,
     is_bot INTEGER NOT NULL DEFAULT 0,
-    -- 1 - нажали из Казахстана, 0 - из другой страны. Пусто - запись сделана
-    -- до 26.12.2026, когда страна не записывалась: в счёт такие не идут.
+    -- 1 - нажали из Казахстана, 0 - из другой страны, такие не считаются.
+    -- Пусто - запись сделана до 26.12.2026: она остаётся в счёте как была.
     is_kz INTEGER
 );
 
@@ -334,10 +337,7 @@ CREATE TABLE IF NOT EXISTS promo_views (
 CREATE TABLE IF NOT EXISTS card_views_daily (
     day TEXT NOT NULL,
     provider_id INTEGER NOT NULL REFERENCES providers(id) ON DELETE CASCADE,
-    -- views - все страны, views_kz - только Казахстан. Пусто - посчитать не
-    -- успели: журнал за этот день уже удалён или не было справочника мест.
     views INTEGER NOT NULL DEFAULT 0,
-    views_kz INTEGER,
     PRIMARY KEY (day, provider_id)
 );
 
@@ -510,19 +510,6 @@ def migrate_traffic_columns(conn: sqlite3.Connection) -> None:
                 conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} INTEGER")
 
 
-def migrate_kz_counters(conn: sqlite3.Connection) -> None:
-    """Казахстан в счётчиках переходов и открытий карточек (с 26.12.2026).
-
-    У старых переходов страна остаётся пустой: адреса в них нет, и узнать её
-    уже нельзя. Открытия за дни, которые ещё целы в журнале, досчитает
-    crud.rollup_card_views.
-    """
-    for table, name in (("contact_clicks", "is_kz"), ("card_views_daily", "views_kz")):
-        columns = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
-        if name not in columns:
-            conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} INTEGER")
-
-
 def migrate_method_translations(conn: sqlite3.Connection) -> None:
     """Казахские поля справочника методов.
 
@@ -576,6 +563,16 @@ def migrate_visit_log_columns(conn: sqlite3.Connection) -> None:
             conn.execute(
                 f"ALTER TABLE visit_log ADD COLUMN {name} TEXT NOT NULL DEFAULT ''"
             )
+    if "is_kz" not in columns:
+        conn.execute("ALTER TABLE visit_log ADD COLUMN is_kz INTEGER")
+
+
+def migrate_click_country(conn: sqlite3.Connection) -> None:
+    """Страна у переходов (с 26.12.2026). У старых записей остаётся пустой:
+    владелец решил прежний счёт не менять."""
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(contact_clicks)")}
+    if "is_kz" not in columns:
+        conn.execute("ALTER TABLE contact_clicks ADD COLUMN is_kz INTEGER")
 
 
 def migrate_application_columns(conn: sqlite3.Connection) -> None:
@@ -713,7 +710,7 @@ def init_db() -> None:
         # поэтому на стенде, где база каждый раз новая, этого не видно.
         migrate_visit_log_columns(conn)
         migrate_traffic_columns(conn)
-        migrate_kz_counters(conn)
+        migrate_click_country(conn)
         migrate_provider_columns(conn)
         migrate_application_columns(conn)
         migrate_month_price(conn)

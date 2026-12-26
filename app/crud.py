@@ -993,6 +993,7 @@ def record_page_view(
     device: str,
     is_bot: bool = False,
     origin: dict | None = None,
+    is_kz: bool = True,
 ) -> None:
     """Запись в журнал посещений: адрес, время, страница, браузер.
 
@@ -1009,8 +1010,8 @@ def record_page_view(
     origin = origin or {}
     conn.execute(
         "INSERT INTO visit_log (ip, created_at, path, user_agent, device, is_bot,"
-        " source, ref_host, utm_source, utm_medium, utm_campaign)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        " source, ref_host, utm_source, utm_medium, utm_campaign, is_kz)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             ip[:64],
             now_iso(),
@@ -1023,6 +1024,7 @@ def record_page_view(
             origin.get("utm_source", "")[:60],
             origin.get("utm_medium", "")[:60],
             origin.get("utm_campaign", "")[:60],
+            int(is_kz),
         ),
     )
 
@@ -1477,6 +1479,18 @@ SWEEP_CARDS = 12
 SWEEP_SECONDS = 60
 
 
+def kz_count_from(conn: sqlite3.Connection) -> str:
+    """День по Казахстану, с которого счёт идёт без других стран. Пусто -
+    ни одной новой записи ещё нет."""
+    row = conn.execute(
+        "SELECT substr(datetime(MIN(at), '+5 hours'), 1, 10) AS day FROM ("
+        " SELECT MIN(created_at) AS at FROM contact_clicks WHERE is_kz IS NOT NULL"
+        " UNION ALL"
+        " SELECT MIN(created_at) FROM visit_log WHERE is_kz IS NOT NULL)"
+    ).fetchone()
+    return row["day"] or ""
+
+
 def card_sweep(conn: sqlite3.Connection, ip: str) -> bool:
     """Обходит ли этот адрес карточки подряд прямо сейчас.
 
@@ -1497,12 +1511,14 @@ def mark_card_sweep(conn: sqlite3.Connection, ip: str) -> int:
 
     Берутся только записи этого адреса за последнюю минуту, раньше они
     успели лечь в журнал как открытия человека.
+    Записи до 26.12.2026 (страны нет) не трогаем: прежний счёт не меняется.
     """
     if not card_sweep(conn, ip):
         return 0
     return conn.execute(
         "UPDATE visit_log SET is_bot = 1"
-        " WHERE ip = ? AND created_at >= ? AND is_bot = 0",
+        " WHERE ip = ? AND created_at >= ? AND is_bot = 0"
+        " AND is_kz IS NOT NULL",
         (ip[:64], _sweep_since()),
     ).rowcount
 
@@ -1525,7 +1541,7 @@ def record_contact_click(
 
     Персональных данных не пишем совсем: ни адреса, ни подписи браузера -
     только время, место занятий, вид кнопки, откуда нажали и из Казахстана
-    ли. В счёт идут только казахстанские переходы.
+    ли. Нажатия из других стран записываются, но в счёт не идут.
     """
     conn.execute(
         "INSERT INTO contact_clicks"
@@ -1660,8 +1676,8 @@ def contact_clicks_by_provider(
     """Переходы за период, по строке на каждое место занятий.
 
     В выборку попадают и те, к кому не перешли ни разу: нулевая строка -
-    такой же ответ, как и большая. Роботы и другие страны не считаются,
-    записи без страны (до 26.12.2026) - тоже: среди них много роботов.
+    такой же ответ, как и большая. Роботы и другие страны не считаются;
+    записи до 26.12.2026, где страны нет, остаются в счёте как были.
 
     Рядом с числами идёт срок продвижения и сколько раз за него платили:
     по ним страница отбирает тех, кто покупал платное место. Отбор
@@ -1685,11 +1701,11 @@ def contact_clicks_by_provider(
                COUNT(c.id) AS total,
                (SELECT COUNT(*) FROM contact_clicks a
                   WHERE a.provider_id = p.id AND a.is_bot = 0
-                    AND a.is_kz = 1) AS all_time
+                    AND COALESCE(a.is_kz, 1) = 1) AS all_time
           FROM providers p
           LEFT JOIN contact_clicks c
-                 ON c.provider_id = p.id AND c.is_bot = 0 AND c.is_kz = 1
-                AND c.created_at >= ?
+                 ON c.provider_id = p.id AND c.is_bot = 0
+                AND COALESCE(c.is_kz, 1) = 1 AND c.created_at >= ?
          GROUP BY p.id
          ORDER BY total DESC, p.name
         """,
@@ -1714,24 +1730,21 @@ def contact_clicks_counts(conn: sqlite3.Connection, days: int) -> dict[int, int]
     """Сколько раз за последние дни нажали кнопку связи у каждой карточки."""
     rows = conn.execute(
         "SELECT provider_id, COUNT(*) AS n FROM contact_clicks"
-        " WHERE is_bot = 0 AND is_kz = 1 AND created_at >= ?"
-        " GROUP BY provider_id",
+        " WHERE is_bot = 0 AND COALESCE(is_kz, 1) = 1"
+        " AND created_at >= ? GROUP BY provider_id",
         (visit_log_since(days),),
     ).fetchall()
     return {int(row["provider_id"]): int(row["n"]) for row in rows}
 
 
-def provider_card_views(
-    conn: sqlite3.Connection, days: int, in_kz=None
-) -> dict[int, int]:
+def provider_card_views(conn: sqlite3.Connection, days: int) -> dict[int, int]:
     """Сколько раз открывали карточку каждого места занятий.
 
     Считается по журналу посещений, а он живёт VISIT_LOG_DAYS дней - за
     больший срок открытий просто не знаем. Казахская версия страницы идёт
-    в тот же счёт: это одна карточка, а не две. С `in_kz` считаются только
-    казахстанские адреса.
+    в тот же счёт: это одна карточка, а не две. Открытия из других стран не
+    считаются, а записи до 26.12.2026, где страны нет, считаются как раньше.
     """
-    country = _country_filter(conn, in_kz)
     rows = conn.execute(
         """
         SELECT CAST(
@@ -1740,10 +1753,10 @@ def provider_card_views(
                ) AS provider_id,
                COUNT(*) AS views
           FROM visit_log
-         WHERE is_bot = 0 AND created_at >= ?
+         WHERE is_bot = 0 AND COALESCE(is_kz, 1) = 1 AND created_at >= ?
            AND (path LIKE '/providers/%' OR path LIKE '/kk/providers/%')
-        """
-        f"{country} GROUP BY provider_id",
+         GROUP BY provider_id
+        """,
         (visit_log_since(days),),
     ).fetchall()
     return {int(row["provider_id"]): int(row["views"]) for row in rows if row["provider_id"]}
@@ -1771,9 +1784,7 @@ def period_first_day(days: int) -> str:
     return start.strftime("%Y-%m-%d")
 
 
-def rollup_card_views(
-    conn: sqlite3.Connection, today: str | None = None, in_kz=None
-) -> int:
+def rollup_card_views(conn: sqlite3.Connection, today: str | None = None) -> int:
     """Досчитать свод открытий по завершённым дням. Сколько строк добавлено.
 
     Сегодняшний день не берём: он ещё идёт, и число к вечеру поменяется.
@@ -1786,11 +1797,7 @@ def rollup_card_views(
 
     Карточки, которых уже нет, пропускаем: иначе запись упёрлась бы во
     внешний ключ и свод не досчитался бы целиком.
-
-    Числа по Казахстану требуют справочника мест (`in_kz`). Нет его - они
-    остаются пустыми и досчитаются в следующий раз, пока день в журнале.
     """
-    today = today or visit_day()
     cursor = conn.execute(
         """
         INSERT INTO card_views_daily (day, provider_id, views)
@@ -1799,86 +1806,36 @@ def rollup_card_views(
                             '/providers/', '') AS INTEGER) AS provider_id,
                COUNT(*) AS views
           FROM visit_log v
-         WHERE v.is_bot = 0
+         WHERE v.is_bot = 0 AND COALESCE(v.is_kz, 1) = 1
            AND (v.path LIKE '/providers/%' OR v.path LIKE '/kk/providers/%')
          GROUP BY day, provider_id
         HAVING day < ?
            AND provider_id IN (SELECT id FROM providers)
         ON CONFLICT(day, provider_id) DO NOTHING
         """,
-        (today,),
+        (today or visit_day(),),
     )
-    if in_kz is not None:
-        _fill_card_views_kz(conn, date.fromisoformat(today), in_kz)
-    return max(cursor.rowcount, 0)
+    return cursor.rowcount or 0
 
 
-def _fill_card_views_kz(conn: sqlite3.Connection, today: date, in_kz) -> None:
-    """Дописать открытия из Казахстана в те дни свода, где их ещё нет.
-
-    Берутся только дни, которые целы в журнале полностью: по наполовину
-    удалённому дню число вышло бы заниженным.
-    """
-    oldest = (today - timedelta(days=VISIT_LOG_DAYS - 1)).isoformat()
-    days = conn.execute(
-        "SELECT DISTINCT day FROM card_views_daily"
-        " WHERE views_kz IS NULL AND day >= ? AND day < ?",
-        (oldest, today.isoformat()),
-    ).fetchall()
-    if not days:
-        return
-    country = _country_filter(conn, in_kz)
-    for (day,) in days:
-        moment = date.fromisoformat(day)
-        counted = conn.execute(
-            "SELECT CAST(REPLACE(REPLACE(path, '/kk/providers/', ''),"
-            " '/providers/', '') AS INTEGER) AS provider_id, COUNT(*) AS n"
-            " FROM visit_log WHERE is_bot = 0"
-            " AND created_at >= ? AND created_at < ?"
-            " AND (path LIKE '/providers/%' OR path LIKE '/kk/providers/%')"
-            f"{country} GROUP BY provider_id",
-            days_range(moment, moment),
-        ).fetchall()
-        conn.executemany(
-            "UPDATE card_views_daily SET views_kz = ?"
-            " WHERE day = ? AND provider_id = ?",
-            [(row["n"], day, row["provider_id"]) for row in counted],
-        )
-        # Карточку открывали, но не из Казахстана.
-        conn.execute(
-            "UPDATE card_views_daily SET views_kz = 0"
-            " WHERE day = ? AND views_kz IS NULL",
-            (day,),
-        )
-
-
-def card_views_first_day(conn: sqlite3.Connection, only_kz: bool = False) -> str:
+def card_views_first_day(conn: sqlite3.Connection) -> str:
     """Первый день, за который есть свод. Пусто - свода ещё нет.
 
     Нужен подписи под таблицей: за более ранние дни открытий не знает
     никто, и без этой даты числа выглядели бы заниженными без объяснения.
     """
-    sql = "SELECT MIN(day) AS day FROM card_views_daily"
-    if only_kz:
-        sql += " WHERE views_kz IS NOT NULL"
-    row = conn.execute(sql).fetchone()
+    row = conn.execute("SELECT MIN(day) AS day FROM card_views_daily").fetchone()
     return (row["day"] or "") if row else ""
 
 
-def card_views_rolled(
-    conn: sqlite3.Connection, days: int | None, in_kz=None
-) -> dict[int, int]:
+def card_views_rolled(conn: sqlite3.Connection, days: int | None) -> dict[int, int]:
     """Открытия карточек за период: свод по дням плюс сегодняшний день.
 
     Свод знает только завершённые дни, поэтому сегодня досчитывается по
     журналу посещений - за сегодня он есть всегда. `days = None` - за всё
-    время, сколько есть в своде. С `in_kz` - только открытия из Казахстана.
+    время, сколько есть в своде.
     """
-    column = "views" if in_kz is None else "views_kz"
-    sql = (
-        f"SELECT provider_id, SUM({column}) AS views"
-        " FROM card_views_daily WHERE day < ?"
-    )
+    sql = "SELECT provider_id, SUM(views) AS views FROM card_views_daily WHERE day < ?"
     args: list = [visit_day()]
     if days is not None:
         sql += " AND day >= ?"
@@ -1888,7 +1845,7 @@ def card_views_rolled(
         int(row["provider_id"]): int(row["views"] or 0)
         for row in conn.execute(sql, args)
     }
-    for provider_id, views in provider_card_views(conn, 1, in_kz).items():
+    for provider_id, views in provider_card_views(conn, 1).items():
         totals[provider_id] = totals.get(provider_id, 0) + views
     return totals
 
@@ -1928,39 +1885,20 @@ def promo_views_first_day(conn: sqlite3.Connection) -> str:
 
 
 def contact_clicks_total(conn: sqlite3.Connection, days: int | None = None) -> int:
-    """Переходы из Казахстана: за период или за всё время."""
+    """Все переходы: за период или за всё время, если период не задан."""
     if days is None:
         row = conn.execute(
             "SELECT COUNT(*) AS n FROM contact_clicks"
-            " WHERE is_bot = 0 AND is_kz = 1"
+            " WHERE is_bot = 0 AND COALESCE(is_kz, 1) = 1"
         ).fetchone()
     else:
         row = conn.execute(
             "SELECT COUNT(*) AS n FROM contact_clicks"
-            " WHERE is_bot = 0 AND is_kz = 1 AND created_at >= ?",
+            " WHERE is_bot = 0 AND COALESCE(is_kz, 1) = 1"
+            " AND created_at >= ?",
             (visit_log_since(days),),
         ).fetchone()
     return int(row["n"])
-
-
-def contact_clicks_unplaced(conn: sqlite3.Connection) -> int:
-    """Старые переходы, у которых страна не записана: в счёт они не идут."""
-    return int(conn.execute(
-        "SELECT COUNT(*) AS n FROM contact_clicks"
-        " WHERE is_bot = 0 AND is_kz IS NULL"
-    ).fetchone()["n"])
-
-
-def contact_clicks_first_day(conn: sqlite3.Connection) -> str:
-    """День по Казахстану, с которого у переходов известна страна.
-
-    Пусто - таких переходов ещё нет.
-    """
-    row = conn.execute(
-        "SELECT substr(datetime(MIN(created_at), '+5 hours'), 1, 10) AS day"
-        " FROM contact_clicks WHERE is_kz IS NOT NULL"
-    ).fetchone()
-    return row["day"] or ""
 
 
 # --- Оплаты продвижения -----------------------------------------------------
