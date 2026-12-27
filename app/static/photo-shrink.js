@@ -1,4 +1,4 @@
-/* Анкета и страница /files/<код>: большое фото становится легче прямо в браузере.
+/* Анкета: большое фото становится легче прямо в браузере.
  *
  * Снимок с телефона весит 5-10 МБ, а фото для карточки сервер принимает
  * до 2 МБ. Заявку целиком больше 45 МБ веб-сервер отклоняет раньше, чем
@@ -23,7 +23,7 @@
     documents: { side: 2200, target: 0.6 * MB, plainMax: 8 * MB }
   };
 
-  var form = document.querySelector("form.application-form, form.files-form");
+  var form = document.querySelector("form.application-form");
   if (!form) { return; }
   var inputs = Array.prototype.slice.call(form.querySelectorAll('input[type="file"]'));
   var pending = 0;

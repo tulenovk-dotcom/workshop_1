@@ -1,12 +1,12 @@
 {#- Превью документа в админке: фото - картинкой, PDF - плашкой со ссылкой.
-    Файл отдаётся только администратору; base - откуда его брать. -#}
-{% macro doc_preview(d, base='/admin/documents/') %}
+    Файл отдаётся только администратору (/admin/documents/{id}/file). -#}
+{% macro doc_preview(d) %}
   {% if d.file_name %}
-    <a class="doc-preview" href="{{ base }}{{ d.id }}/file" target="_blank" rel="noopener">
+    <a class="doc-preview" href="/admin/documents/{{ d.id }}/file" target="_blank" rel="noopener">
       {% if d.file_name.endswith('.pdf') %}
         <span class="doc-preview-pdf">PDF</span>
       {% else %}
-        <img src="{{ base }}{{ d.id }}/file" alt="Документ: {{ d.original_name or 'файл' }}" loading="lazy">
+        <img src="/admin/documents/{{ d.id }}/file" alt="Документ: {{ d.original_name or 'файл' }}" loading="lazy">
       {% endif %}
       <span class="doc-preview-name">{{ d.original_name or 'Открыть файл' }}</span>
     </a>
