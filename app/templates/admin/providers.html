@@ -80,6 +80,28 @@
         {% endif %}
       </div>
 
+      {% if sent_files %}
+      <div class="moderation-col">
+        <h3>Файлы от специалистов ({{ mod.files }})</h3>
+        <ul class="moderation-list">
+          {% for f in sent_files %}
+            <li>
+              <div class="moderation-head">
+                <strong>{{ f.name }}</strong>
+                <span class="muted">{{ f.city }}</span>
+              </div>
+              <p class="muted">{{ f.created_at|local_date }}
+                {%- if f.photos %}, фото{% endif %}
+                {%- if f.documents %}, документов: {{ f.documents }}{% endif %}</p>
+              <div class="row-actions">
+                <a class="btn btn-small" href="/admin/providers/{{ f.id }}/edit#sent-files">Проверить</a>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
       <div class="moderation-col">
         <h3>Обращения по данным ({{ mod.requests }})</h3>
         {% if new_requests %}
@@ -113,7 +135,8 @@
 {% if push_key() %}
 <section class="push-setup" data-push="{{ push_key() }}" aria-labelledby="push-title">
   <h2 id="push-title">Кружок на ярлыке</h2>
-  <p>Красный кружок показывает, сколько новых заявок и отзывов ждут проверки.
+  <p>Красный кружок показывает, сколько новых заявок, отзывов и
+    присланных файлов ждут проверки.
     Проверили запись - число убавится, когда вы откроете админку с этого ярлыка.</p>
   <p role="status" data-push-status>Проверяем это устройство…</p>
   <div data-push-steps hidden>

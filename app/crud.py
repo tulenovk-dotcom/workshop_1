@@ -502,8 +502,20 @@ def new_applications_count(conn: sqlite3.Connection) -> int:
 
 
 def waiting_count(conn: sqlite3.Connection) -> int:
-    """Число для кружка на ярлыке админки: новые заявки и отзывы на проверке."""
-    return new_applications_count(conn) + pending_count(conn)
+    """Число для кружка на ярлыке админки: новые заявки, отзывы на проверке
+    и файлы, присланные по личной ссылке."""
+    return new_applications_count(conn) + pending_count(conn) + sent_files_count(conn)
+
+
+def sent_files_count(conn: sqlite3.Connection) -> int:
+    return conn.execute("SELECT COUNT(*) AS n FROM card_files").fetchone()["n"]
+
+
+def set_provider_logo(conn: sqlite3.Connection, provider_id: int, logo_path: str) -> None:
+    conn.execute(
+        "UPDATE providers SET logo_path = ?, updated_at = ? WHERE id = ?",
+        (logo_path, now_iso(), provider_id),
+    )
 
 
 # --- Устройства администратора для уведомлений (app/push.py) ----------------
@@ -2252,8 +2264,9 @@ def drop_unlinked_application_documents(
 
 def provider_document_files(conn: sqlite3.Connection, provider_id: int) -> list[str]:
     rows = conn.execute(
-        "SELECT file_name FROM documents WHERE provider_id = ? AND file_name <> ''",
-        (provider_id,),
+        "SELECT file_name FROM documents WHERE provider_id = ? AND file_name <> ''"
+        " UNION ALL SELECT file_name FROM card_files WHERE provider_id = ?",
+        (provider_id, provider_id),
     ).fetchall()
     return [row["file_name"] for row in rows]
 

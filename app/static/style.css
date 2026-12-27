@@ -2230,6 +2230,19 @@ input:focus, select:focus, textarea:focus {
   cursor: pointer;
 }
 
+/* Страница по личной ссылке: специалист добавляет фото и документы сам.
+   Открывают её с телефона, поэтому одна узкая колонка и кнопка во всю
+   ширину. Поля файлов те же, что в анкете (.docs-field). */
+.files-page { max-width: 560px; }
+.files-owner { display: flex; align-items: center; gap: 14px; margin: 4px 0 18px; }
+.files-owner strong { display: block; overflow-wrap: anywhere; }
+.files-waiting { margin: 0 0 18px; padding-left: 20px; color: var(--muted); }
+.files-form { display: grid; gap: 24px; margin-top: 18px; }
+.files-form .docs-field > label { font-size: var(--step-0); font-weight: var(--w-semibold); }
+.files-form .docs-field input[type="file"] { min-height: 64px; }
+.files-send { width: 100%; min-height: 48px; }
+.files-link-row input { width: 100%; max-width: 620px; }
+
 /* Документы в админке: таблица с правкой прямо в строке. */
 .docs-admin { margin-top: 28px; }
 .docs-admin .admin-table select,

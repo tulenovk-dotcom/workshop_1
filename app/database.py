@@ -413,6 +413,28 @@ CREATE TABLE IF NOT EXISTS documents (
     updated_at TEXT NOT NULL
 );
 
+-- Личные ссылки, по которым специалист сам добавляет фото и документы:
+-- /files/<код>. Код и есть пропуск, логина у специалистов нет. Правила -
+-- в app/card_files.py.
+CREATE TABLE IF NOT EXISTS file_links (
+    provider_id INTEGER PRIMARY KEY REFERENCES providers(id) ON DELETE CASCADE,
+    token TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL
+);
+
+-- Файлы, присланные по личной ссылке и ещё не проверенные. Приняли или
+-- отклонили - строка уходит: принятое живёт дальше в карточке или в
+-- documents. Сам файл до проверки лежит в закрытой папке DOCS_DIR.
+CREATE TABLE IF NOT EXISTS card_files (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    provider_id INTEGER NOT NULL REFERENCES providers(id) ON DELETE CASCADE,
+    -- photo или document
+    kind TEXT NOT NULL,
+    file_name TEXT NOT NULL,
+    original_name TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+
 -- Устройства администратора, на которые уходят уведомления о новых заявках
 -- и отзывах (app/push.py). Данных посетителей здесь нет.
 CREATE TABLE IF NOT EXISTS push_subscriptions (
@@ -447,6 +469,7 @@ CREATE INDEX IF NOT EXISTS idx_promo_views_provider ON promo_views(provider_id, 
 CREATE INDEX IF NOT EXISTS idx_card_views_provider ON card_views_daily(provider_id, day);
 CREATE INDEX IF NOT EXISTS idx_documents_provider ON documents(provider_id, status);
 CREATE INDEX IF NOT EXISTS idx_documents_application ON documents(application_id);
+CREATE INDEX IF NOT EXISTS idx_card_files_provider ON card_files(provider_id);
 """
 
 

@@ -24,7 +24,7 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import ads, crud, growth, payments, promo, push, renewal, geo, similar, sources
+from . import ads, card_files, crud, growth, payments, promo, push, renewal, geo, similar, sources
 from . import documents as docs
 from .clarity import CLARITY_PROJECT_ID, should_record
 from .database import DB_PATH, db_session, init_db, read_or_create_secret
@@ -36,7 +36,7 @@ from .i18n import (
     localized_field,
     translate,
 )
-from .ratelimit import contact_limiter
+from .ratelimit import contact_limiter, files_limiter, wrong_code_limiter
 from .personal_data import (
     CONSENT_PURPOSES,
     CONSENT_TEXTS,
@@ -293,6 +293,8 @@ def user_agent(request: Request) -> str:
 UNCOUNTED_PREFIXES = (
     "/static", "/thumb/", "/admin", "/favicon", "/robots.txt", "/sitemap.xml",
     "/site.webmanifest",
+    # Личные ссылки специалистов: код в адресе - пропуск, в журнал его не пишем.
+    "/files/", "/kk/files/",
 )
 
 # День, в который журнал посещений чистили в последний раз.
@@ -673,11 +675,13 @@ def moderation_counts() -> dict:
         reviews = crud.pending_count(conn)
         applications = crud.new_applications_count(conn)
         requests = crud.new_requests_count(conn)
+        files = crud.sent_files_count(conn)
     return {
         "reviews": reviews,
         "applications": applications,
         "requests": requests,
-        "total": reviews + applications + requests,
+        "files": files,
+        "total": reviews + applications + requests + files,
     }
 
 
@@ -1712,6 +1716,9 @@ def robots() -> str:
         # Нажатия на рекламный баннер - по той же причине.
         "Disallow: /ad\n"
         "Disallow: /kk/ad\n"
+        # Личные ссылки специалистов: код в адресе.
+        "Disallow: /files/\n"
+        "Disallow: /kk/files/\n"
         f"Sitemap: {SITE_URL}/sitemap.xml\n"
     )
 
@@ -2088,6 +2095,115 @@ def application_sent(request: Request, promo: str = "", term: str = ""):
     )
 
 
+# --- Личная ссылка: специалист сам добавляет фото и документы ---------------
+
+def files_page(request: Request, token: str, errors: list[str], sent: bool = False,
+               status_code: int = 200) -> HTMLResponse:
+    """Страница по личной ссылке. Правила - в app/card_files.py."""
+    with db_session() as conn:
+        provider_id = card_files.provider_id_by_token(conn, token)
+        provider = crud.get_provider(conn, provider_id) if provider_id else None
+        if provider is None:
+            if not wrong_code_limiter.allow(request_ip(request)):
+                raise HTTPException(status_code=429, detail="Слишком много попыток")
+            raise HTTPException(status_code=404, detail="Ссылка не найдена")
+        waiting = card_files.waiting(conn, provider_id)
+    documents_waiting = sum(1 for f in waiting if f["kind"] == card_files.DOCUMENT)
+    response = render(request, "card_files.html", {
+        "provider": provider,
+        "token": token,
+        "errors": errors,
+        "sent": sent,
+        "photo_waiting": any(f["kind"] == card_files.PHOTO for f in waiting),
+        "documents_waiting": documents_waiting,
+        "documents_left": max(card_files.MAX_WAITING_DOCUMENTS - documents_waiting, 0),
+        "page_noindex": True,
+    })
+    response.status_code = status_code
+    # Код в адресе - пропуск: не отдаём его ни поисковику, ни сайтам, куда
+    # человек уйдёт со страницы, ни общему кэшу.
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.get("/files/{token}", response_class=HTMLResponse)
+def card_files_form(request: Request, token: str, sent: str = ""):
+    return files_page(request, token, [], sent=bool(sent))
+
+
+@app.post("/files/{token}", response_class=HTMLResponse)
+async def card_files_send(request: Request, token: str):
+    if not files_limiter.allow(request_ip(request)):
+        return files_page(request, token, [
+            "Слишком много отправок подряд. Попробуйте через 10 минут."
+        ], status_code=429)
+    # Код проверяем до чтения файлов: чужую посылку разбирать незачем.
+    with db_session() as conn:
+        provider_id = card_files.provider_id_by_token(conn, token)
+    if provider_id is None:
+        return files_page(request, token, [])
+
+    form = await request.form()
+    photo_upload = form.get("logo")
+    doc_uploads = [item for item in form.getlist("documents") if docs.is_sent(item)]
+    photo = await read_image(photo_upload)
+    documents = [
+        await docs.read_document(item)
+        for item in doc_uploads[:card_files.MAX_WAITING_DOCUMENTS]
+    ]
+
+    errors = []
+    if not docs.is_sent(photo_upload) and not doc_uploads:
+        errors.append("Выберите фото или документ.")
+    if docs.is_sent(photo_upload) and photo is None:
+        errors.append("Фото не принято: нужен PNG, JPEG, WebP или GIF размером до 2 МБ.")
+    if any(item is None for item in documents):
+        errors.append(
+            "Документ не принят: нужно фото (JPEG, PNG) или PDF размером до 8 МБ."
+        )
+    if not form.get("consent"):
+        errors.append("Отметьте согласие на обработку персональных данных.")
+    if errors:
+        return files_page(request, token, errors)
+
+    stale = []
+    with db_session() as conn:
+        # Запись открывает транзакцию, и две отправки разом не обойдут предел.
+        crud.create_consent(conn, consent_data("card_files", provider_id, request))
+        waiting = sum(
+            1 for f in card_files.waiting(conn, provider_id)
+            if f["kind"] == card_files.DOCUMENT
+        )
+        if waiting + len(doc_uploads) > card_files.MAX_WAITING_DOCUMENTS:
+            conn.rollback()
+            errors.append(
+                "На проверке может быть не больше пяти документов."
+                " Дождитесь проверки или отправьте меньше."
+            )
+        else:
+            now = crud.now_iso()
+            if photo:
+                stale = card_files.drop_waiting_photo(conn, provider_id)
+                data, extension = photo
+                card_files.add(
+                    conn, provider_id, card_files.PHOTO,
+                    docs.store_document(data, extension),
+                    Path(photo_upload.filename).name[:120], now,
+                )
+            for data, extension, original in documents:
+                card_files.add(
+                    conn, provider_id, card_files.DOCUMENT,
+                    docs.store_document(data, extension), original, now,
+                )
+    if errors:
+        return files_page(request, token, errors)
+    docs.remove_document_files(stale)
+    push.notify("files", SITE_URL)
+    return local_redirect(request, f"/files/{token}?sent=1")
+
+
 # --- Админка ----------------------------------------------------------------
 
 def require_admin(request: Request) -> RedirectResponse | None:
@@ -2223,6 +2339,7 @@ def admin_dashboard(request: Request):
             "new_applications": crud.list_applications(conn, "new", limit=5),
             "pending_reviews": crud.pending_reviews(conn, 5),
             "new_requests": crud.list_requests(conn, "new", limit=5),
+            "sent_files": card_files.waiting_cards(conn),
         }
     return render(request, "admin/providers.html", context)
 
@@ -3661,7 +3778,7 @@ async def admin_provider_create(request: Request):
 
 @app.get("/admin/providers/{provider_id}/edit", response_class=HTMLResponse)
 def admin_provider_edit(request: Request, provider_id: int, error_amount: str = "",
-                        doc_error: str = ""):
+                        doc_error: str = "", link_new: str = ""):
     if guard := require_admin(request):
         return guard
     with db_session() as conn:
@@ -3679,8 +3796,87 @@ def admin_provider_edit(request: Request, provider_id: int, error_amount: str = 
             "doc_error": doc_error,
             "today_iso": payments.today_iso(),
             "title": "Редактирование места занятий",
+            "sent_files": card_files.waiting(conn, provider_id),
+            "link_new": bool(link_new),
+            **files_link_context(provider, card_files.link_token(conn, provider_id)),
         }
     return render(request, "admin/provider_form.html", context)
+
+
+FILES_LINK_TEXT = (
+    "Здравствуйте! Это erekshe.kz. По этой ссылке вы можете сами добавить в свою"
+    " карточку фото или логотип и диплом:\n{url}\n"
+    "Мы проверим файлы и поставим их в карточку. Ссылка только для вас,"
+    " пожалуйста, не пересылайте её."
+)
+
+
+def files_link_context(provider, token: str) -> dict:
+    """Личная ссылка для админки: адрес и готовое сообщение специалисту."""
+    if not token:
+        return {"files_url": "", "files_wa_url": ""}
+    # На стенде своя база и свои коды, поэтому и ссылка ведёт на стенд.
+    stand = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "")
+    url = f"{f'https://{stand}' if stand else SITE_URL}/files/{token}"
+    return {
+        "files_url": url,
+        "files_wa_url": renewal.wa_url(
+            provider["whatsapp"], FILES_LINK_TEXT.format(url=url)
+        ),
+    }
+
+
+@app.post("/admin/providers/{provider_id}/files-link")
+def admin_files_link(request: Request, provider_id: int):
+    """Создать личную ссылку или сменить её: старая перестаёт работать."""
+    if guard := require_admin(request):
+        return guard
+    with db_session() as conn:
+        if crud.get_provider(conn, provider_id) is None:
+            raise HTTPException(status_code=404, detail="Запись не найдена")
+        card_files.create_link(conn, provider_id, crud.now_iso())
+    return RedirectResponse(
+        f"/admin/providers/{provider_id}/edit?link_new=1#files-link",
+        status_code=REDIRECT,
+    )
+
+
+@app.post("/admin/files/{file_id}/{action}")
+def admin_sent_file(request: Request, file_id: int, action: str):
+    """Принять присланный файл в карточку или отклонить и стереть."""
+    if guard := require_admin(request):
+        return guard
+    if action not in ("accept", "reject"):
+        raise HTTPException(status_code=404, detail="Неизвестное действие")
+    erase = []
+    with db_session() as conn:
+        sent = card_files.get(conn, file_id)
+        if sent is None:
+            return RedirectResponse("/admin#moderation", status_code=REDIRECT)
+        provider_id = sent["provider_id"]
+        path = docs.document_path(sent["file_name"])
+        if action == "accept" and path is None:
+            raise HTTPException(status_code=404, detail="Файл не найден")
+        if card_files.take(conn, file_id):
+            if action == "reject":
+                erase = [sent["file_name"]]
+            elif sent["kind"] == card_files.PHOTO:
+                # Копия уходит в открытую папку, исходник из закрытой стираем.
+                crud.set_provider_logo(
+                    conn, provider_id, store_image(path.read_bytes(), path.suffix)
+                )
+                erase = [sent["file_name"]]
+            else:
+                crud.create_document(conn, {
+                    "provider_id": provider_id,
+                    "file_name": sent["file_name"],
+                    "original_name": sent["original_name"],
+                    "status": "checked",
+                })
+    docs.remove_document_files(erase)
+    return RedirectResponse(
+        f"/admin/providers/{provider_id}/edit#sent-files", status_code=REDIRECT
+    )
 
 
 @app.post("/admin/providers/{provider_id}/edit")
@@ -3812,15 +4008,9 @@ async def admin_document_delete(request: Request, document_id: int):
     return RedirectResponse(back + "#documents", status_code=REDIRECT)
 
 
-@app.get("/admin/documents/{document_id}/file")
-def admin_document_file(request: Request, document_id: int):
-    """Файл документа - только администратору. Ссылки на него нет нигде,
-    кроме админки, а без входа этот адрес отправляет на страницу входа."""
-    if guard := require_admin(request):
-        return guard
-    with db_session() as conn:
-        document = crud.get_document(conn, document_id)
-    path = docs.document_path(document["file_name"]) if document else None
+def closed_file(file_name: str) -> FileResponse:
+    """Файл из закрытой папки. Звать только после проверки входа в админку."""
+    path = docs.document_path(file_name)
     if path is None:
         raise HTTPException(status_code=404, detail="Файл не найден")
     return FileResponse(
@@ -3832,6 +4022,26 @@ def admin_document_file(request: Request, document_id: int):
             "Content-Disposition": "inline",
         },
     )
+
+
+@app.get("/admin/documents/{document_id}/file")
+def admin_document_file(request: Request, document_id: int):
+    """Сам файл. Только для администратора: в документах ФИО и номера."""
+    if guard := require_admin(request):
+        return guard
+    with db_session() as conn:
+        document = crud.get_document(conn, document_id)
+    return closed_file(document["file_name"] if document else "")
+
+
+@app.get("/admin/files/{file_id}/file")
+def admin_sent_file_view(request: Request, file_id: int):
+    """Файл, присланный по личной ссылке и ещё не проверенный."""
+    if guard := require_admin(request):
+        return guard
+    with db_session() as conn:
+        sent = card_files.get(conn, file_id)
+    return closed_file(sent["file_name"] if sent else "")
 
 
 @app.get("/admin/applications", response_class=HTMLResponse)

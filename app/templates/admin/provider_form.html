@@ -355,6 +355,35 @@
 </form>
 
 {% if provider %}
+{#- Присланное по личной ссылке ждёт решения. Приняли - фото сразу встаёт в
+    карточку, документ получает «Проверен»; отклонили - файл стирается. -#}
+{% if sent_files %}
+<section class="docs-admin" id="sent-files">
+  <h2>Прислал специалист ({{ sent_files|length }})</h2>
+  <p class="hint">На сайте этого ещё нет. Фото заменит текущее. Документ
+    принимайте, если ФИО и профиль совпадают с карточкой: сразу появится
+    значок «Документы предоставлены».</p>
+  {% for f in sent_files %}
+    <form class="doc-card card" method="post" action="/admin/files/{{ f.id }}/accept">
+      <div class="doc-card-main">
+        {{ doc_preview(f, '/admin/files/') }}
+        <div>
+          <strong>{{ 'Фото для карточки' if f.kind == 'photo' else 'Документ' }}</strong>
+          <p class="hint">Прислан {{ f.created_at|local_time }}</p>
+        </div>
+      </div>
+      <div class="filter-actions doc-row-actions">
+        <button type="submit" class="btn btn-primary btn-small">
+          {{- 'Поставить в карточку' if f.kind == 'photo' else 'Принять, поставить значок' -}}
+        </button>
+        <button type="submit" class="btn btn-danger btn-small"
+                formaction="/admin/files/{{ f.id }}/reject">Отклонить и стереть</button>
+      </div>
+    </form>
+  {% endfor %}
+</section>
+{% endif %}
+
 {#- Документы карточки. Отдельные формы под основной: вложенных форм в
     HTML не бывает. Файлы закрытые - открываются только отсюда. -#}
 {% set back = '/admin/providers/' ~ provider.id ~ '/edit' %}
@@ -403,6 +432,26 @@
     <div class="filter-actions">
       <button type="submit" class="btn btn-primary btn-small">Добавить документ</button>
     </div>
+  </form>
+</section>
+
+{#- Личная ссылка: специалист сам добавляет фото и документы. Правила - в
+    app/card_files.py. -#}
+<section class="docs-admin" id="files-link">
+  <h2>Ссылка для фото и документов</h2>
+  <p class="hint">По ней специалист сам добавит фото и диплом, без пароля.
+    Присланное появится здесь и на главной админки, на сайт попадёт только
+    после вашей проверки.</p>
+  {% if link_new %}<p class="notice notice-ok">Новая ссылка готова. Прежняя, если была, больше не открывается.</p>{% endif %}
+  {% if files_url %}
+    <div class="field files-link-row">
+      <label for="files_url">Ссылка</label>
+      <input type="text" id="files_url" value="{{ files_url }}" readonly>
+    </div>
+  {% endif %}
+  <form class="filter-actions" method="post" action="/admin/providers/{{ provider.id }}/files-link">
+    {% if files_wa_url %}<a class="btn btn-primary btn-small" href="{{ files_wa_url }}" target="_blank" rel="noopener">Отправить в WhatsApp</a>{% endif %}
+    <button type="submit" class="btn btn-small{% if not files_url %} btn-primary{% endif %}">{{ 'Сменить ссылку' if files_url else 'Создать ссылку' }}</button>
   </form>
 </section>
 {% endif %}

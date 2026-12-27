@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 
-from . import ads, crud, payments
+from . import ads, card_files, crud, payments
 from .database import db_session
 from .reference import DEFAULT_METHODS, METHOD_TRANSLATIONS_KK, promo_plan
 
@@ -410,6 +410,10 @@ APPLICATION_DEFAULTS = {
 }
 
 
+DEMO_FILES_CARD = 5
+DEMO_FILES_TOKEN = "demo-foto-i-diplom"
+
+
 def seed_if_empty(with_demo: bool = False) -> None:
     """Наполнение пустой базы.
 
@@ -539,6 +543,10 @@ def seed_if_empty(with_demo: bool = False) -> None:
             )
             if status != "pending":
                 crud.set_review_status(conn, review_id, status)
+
+        # Личная ссылка с известным кодом: страницу видно на стенде сразу,
+        # /files/<код>. На боевом сайте демо-записей нет, и кода тоже.
+        card_files.create_link(conn, DEMO_FILES_CARD, crud.now_iso(), DEMO_FILES_TOKEN)
 
         # Документы для значка «Документы предоставлены»: две карточки без
         # продвижения с проверенными документами и одна «на проверке»

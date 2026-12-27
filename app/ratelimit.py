@@ -51,3 +51,8 @@ class RateLimiter:
 
 
 contact_limiter = RateLimiter(CONTACT_MAX_HITS, CONTACT_WINDOW_SECONDS)
+
+# Личная ссылка для файлов: отправок с одного адреса за 10 минут и отдельно
+# открытий с неверным кодом, чтобы коды не перебирали.
+files_limiter = RateLimiter(10, 600)
+wrong_code_limiter = RateLimiter(20, 600)
