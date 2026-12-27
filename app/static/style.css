@@ -1751,6 +1751,35 @@ input:focus, select:focus, textarea:focus {
   margin-bottom: 12px;
 }
 
+/* Фото в карточке растёт на своём месте по нажатию (card.js). Кнопка держит
+   прежний размер, поэтому текст рядом не сдвигается, а снимок ложится
+   поверх него. */
+.photo-zoom {
+  flex: none;
+  position: relative;
+  width: 92px;
+  height: 92px;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  cursor: zoom-in;
+}
+.photo-zoom .logo-img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  transition: width 0.25s ease, height 0.25s ease, box-shadow 0.25s ease;
+}
+.photo-zoom.is-raised { z-index: 5; }
+.photo-zoom[aria-expanded="true"] { cursor: zoom-out; }
+.photo-zoom[aria-expanded="true"] .logo-img { box-shadow: 0 12px 30px rgba(29, 42, 51, 0.3); }
+.photo-zoom:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .photo-zoom .logo-img { transition: none; }
+}
+
 .provider-head h1 { margin: 0 0 4px; }
 .provider-head .provider-specialty { margin: 0; }
 /* На телефоне значок документов с пояснением стоит под логотипом во всю
@@ -1764,7 +1793,8 @@ input:focus, select:focus, textarea:focus {
     gap: 0 16px;
   }
   .provider-head-text { display: contents; }
-  .provider-head > .logo-img { grid-row: 1 / span 2; }
+  .provider-head > .logo-img,
+  .provider-head > .photo-zoom { grid-row: 1 / span 2; }
   .provider-head-text > h1,
   .provider-head-text > .provider-specialty { grid-column: 2; }
   .provider-head-text > .provider-verified { grid-column: 1 / -1; margin-top: 12px; }

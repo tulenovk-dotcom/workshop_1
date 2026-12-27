@@ -70,3 +70,77 @@
     form.addEventListener("focusout", function () { typing = false; update(); });
   }
 })();
+
+/* Фото или логотип растёт на своём месте.
+ *
+ * Нажатие увеличивает снимок почти до ширины карточки, второе нажатие,
+ * нажатие мимо или Escape возвращают прежний размер. Пропорции берём у
+ * самого снимка: в маленьком квадрате края срезаны, в большом виде он
+ * показан целиком. Очень длинный снимок умещается в высоту экрана.
+ * Оригинал загружается только при первом увеличении.
+ */
+(function () {
+  "use strict";
+
+  var button = document.getElementById("photo-zoom");
+  var image = button && button.querySelector("img");
+  if (!image) { return; }
+
+  var MAX_WIDTH = 440;
+  var small = image.getAttribute("src");
+  var full = button.getAttribute("data-full");
+  var timer = 0;
+
+  function isOpen() { return button.getAttribute("aria-expanded") === "true"; }
+
+  function grow() {
+    if (!image.naturalWidth) { return; }
+    var ratio = image.naturalHeight / image.naturalWidth;
+    var room = button.parentElement.getBoundingClientRect().right
+      - button.getBoundingClientRect().left;
+    var width = Math.min(room, MAX_WIDTH);
+    var tallest = Math.max(window.innerHeight - 120, 200);
+    if (width * ratio > tallest) { width = tallest / ratio; }
+    image.style.width = Math.round(width) + "px";
+    image.style.height = Math.round(width * ratio) + "px";
+  }
+
+  function open() {
+    if (!image.naturalWidth) { return; }
+    clearTimeout(timer);
+    button.classList.add("is-raised");
+    button.setAttribute("aria-expanded", "true");
+    grow();
+    if (full && full !== small) {
+      // Подменяем, когда оригинал уже загружен: иначе снимок мигнул бы.
+      var original = new Image();
+      original.onload = function () { image.src = original.src; };
+      original.src = full;
+      full = "";
+    }
+    timer = setTimeout(function () {
+      if (isOpen()) { image.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+    }, 280);
+  }
+
+  function close() {
+    if (!isOpen()) { return; }
+    clearTimeout(timer);
+    button.setAttribute("aria-expanded", "false");
+    image.style.width = "";
+    image.style.height = "";
+    // Поверх текста держим, пока снимок не сожмётся.
+    timer = setTimeout(function () { button.classList.remove("is-raised"); }, 260);
+  }
+
+  button.addEventListener("click", function () {
+    if (isOpen()) { close(); } else { open(); }
+  });
+  document.addEventListener("click", function (event) {
+    if (!button.contains(event.target)) { close(); }
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape") { close(); }
+  });
+  window.addEventListener("resize", function () { if (isOpen()) { grow(); } }, { passive: true });
+})();

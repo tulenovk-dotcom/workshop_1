@@ -15,7 +15,12 @@
   </div>
 
   <div class="provider-head">
-    {{ ui.logo(provider, 'lg') }}
+    {% if provider.logo_path %}
+      <button type="button" class="photo-zoom" id="photo-zoom" aria-expanded="false"
+              aria-label="{{ t('Увеличить фото') }}" data-full="{{ provider.logo_path }}">{{ ui.logo(provider, 'lg') }}</button>
+    {% else %}
+      {{ ui.logo(provider, 'lg') }}
+    {% endif %}
     <div class="provider-head-text">
       <h1>{{ provider.name }}</h1>
       {% if provider.specialty %}<p class="provider-specialty">{{ t(provider.specialty) }}</p>{% endif %}
