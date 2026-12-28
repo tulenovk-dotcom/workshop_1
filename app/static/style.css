@@ -1677,8 +1677,8 @@ input:focus, select:focus, textarea:focus {
 .pc-price {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.05rem;
-  font-weight: var(--w-bold);
+  font-size: 0.95rem;
+  font-weight: var(--w-semibold);
   line-height: 1.25;
   font-variant-numeric: tabular-nums;
 }
@@ -2327,7 +2327,7 @@ input:focus, select:focus, textarea:focus {
 /* Город, возраст и цена под названием - по ним выбирают. */
 .provider-facts { margin: 0 0 16px; }
 .provider-place { margin: 0 0 4px; color: var(--muted); }
-.provider-price { margin: 0; font-size: 1.1rem; font-weight: var(--w-bold); line-height: 1.4; font-variant-numeric: tabular-nums; }
+.provider-price { margin: 0; font-size: 0.95rem; font-weight: var(--w-semibold); line-height: 1.4; font-variant-numeric: tabular-nums; }
 /* Центры пишут описание абзацами и списками с новой строки: переносы
    сохраняем, иначе всё слипается в сплошной текст. */
 .provider-description { max-width: 70ch; margin: 18px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
@@ -2656,6 +2656,9 @@ tr[hidden] { display: none; }
    В общем ряду подпись уезжала вниз и отрывалась от переключателя. */
 /* Две цены - за занятие и за месяц - каждая с новой строки. */
 .price-row { display: block; }
+/* Сумма выделена, «за занятие» серым: цена заметна, но первым читается
+   название места. */
+.price-unit { font-weight: var(--w-regular); color: var(--muted); }
 
 /* Цена в анкете: подпись и под ней два поля в ряд, «от» и «до». */
 .price-pairs {

@@ -46,8 +46,8 @@
   {% else %}
     {% set lesson = price_range(provider.price_from, provider.price_to) %}
     {% set month = price_range(provider.price_month_from, provider.price_month_to) %}
-    {% if lesson %}<span class="price-row">{{ lesson }} {{ t('за занятие') }}</span>{% endif %}
-    {% if month %}<span class="price-row">{{ month }} {{ t('за месяц') }}</span>{% endif %}
+    {% if lesson %}<span class="price-row">{{ lesson }} <span class="price-unit">{{ t('за занятие') }}</span></span>{% endif %}
+    {% if month %}<span class="price-row">{{ month }} <span class="price-unit">{{ t('за месяц') }}</span></span>{% endif %}
     {% if not lesson and not month %}{{ t('Цена не указана') }}{% endif %}
   {% endif %}
 {% endmacro %}
