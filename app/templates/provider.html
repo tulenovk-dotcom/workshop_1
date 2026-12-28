@@ -40,8 +40,8 @@
     <p class="provider-price">{{ ui.price_line(provider) }}</p>
   </div>
 
-  {% if phone_limited %}
-    <p class="notice notice-warn">{{ t('Слишком много запросов. Попробуйте через минуту.') }}</p>
+  {% if contact_refusal %}
+    <p class="notice notice-warn">{{ contact_refusal }}</p>
   {% endif %}
   {% if provider.whatsapp or provider.phone %}
   <div class="actions" id="contact-actions">

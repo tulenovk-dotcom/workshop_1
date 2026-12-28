@@ -36,7 +36,8 @@ from .i18n import (
     localized_field,
     translate,
 )
-from .ratelimit import contact_limiter
+from .ratelimit import CONTACT_DAILY_CARDS, DailyCardLimiter, contact_limiter
+from .robots import robots_txt
 from .personal_data import (
     CONSENT_PURPOSES,
     CONSENT_TEXTS,
@@ -146,10 +147,13 @@ if not telegram_configured():
 # без переменной. Сравнение по полному адресу: на боевом сервере (не Render)
 # этой переменной нет, и выдуманные центры туда попасть не могут.
 TEST_STAND_HOST = "erekshe-test.onrender.com"
-SEED_DEMO = (
-    os.environ.get("SEED_DEMO") == "1"
-    or os.environ.get("RENDER_EXTERNAL_HOSTNAME", "") == TEST_STAND_HOST
-)
+IS_TEST_STAND = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "") == TEST_STAND_HOST
+SEED_DEMO = os.environ.get("SEED_DEMO") == "1" or IS_TEST_STAND
+
+# Дневной предел номеров с одного адреса. На стенде всего 22 карточки, до
+# тридцати там не дойти, поэтому предел меньше: иначе сообщение о нём
+# нельзя было бы увидеть до живого сайта.
+daily_cards = DailyCardLimiter(10 if IS_TEST_STAND else CONTACT_DAILY_CARDS)
 
 # Cookie администратора уходит только по HTTPS, когда сайт за TLS.
 # Локально по http флаг выключен, иначе вход не работал бы.
@@ -1331,6 +1335,26 @@ def phone_link(phone: str) -> str:
     return digits
 
 
+def contact_refusal(request: Request, provider_id: int) -> str:
+    """Почему сейчас не отдаём контакт карточки. Пустая строка - отдаём.
+
+    Предел защищает каталог от сборщиков, но человек важнее: администратора
+    он не касается, а при любой ошибке в подсчёте контакт отдаётся.
+    """
+    try:
+        if request.session.get("admin"):
+            return ""
+        if daily_cards.allow(request_ip(request), provider_id):
+            return ""
+    except Exception:
+        log.warning("Не сработал дневной предел номеров", exc_info=True)
+        return ""
+    return translate(
+        "На сегодня вы открыли много номеров. Попробуйте завтра или напишите нам: %s",
+        request_lang(request),
+    ) % ADMIN_PHONE
+
+
 @app.post("/providers/{provider_id}/phone")
 def show_phone(request: Request, provider_id: int, src: str = "card"):
     """Отдать номер телефона по нажатию кнопки.
@@ -1345,12 +1369,17 @@ def show_phone(request: Request, provider_id: int, src: str = "card"):
     способом, и сайт показывает ту же карточку уже с номером.
     """
     wants_json = "application/json" in request.headers.get("accept", "")
-    allowed = contact_limiter.allow(request_ip(request))
+    refusal = ""
+    if not contact_limiter.allow(request_ip(request)):
+        refusal = translate(
+            "Слишком много запросов. Попробуйте через минуту.", request_lang(request)
+        )
     with db_session() as conn:
         provider = crud.get_provider(conn, provider_id)
         if provider is None or not provider["phone"]:
             raise HTTPException(status_code=404, detail="Номер не найден")
-        if allowed:
+        refusal = refusal or contact_refusal(request, provider_id)
+        if not refusal:
             # Нажатие на кнопку телефона идёт в тот же счётчик, что и
             # WhatsApp, видом 'phone'. Как и там, ошибка записи не мешает
             # человеку получить номер.
@@ -1359,20 +1388,17 @@ def show_phone(request: Request, provider_id: int, src: str = "card"):
             except Exception:
                 log.warning("Не удалось записать нажатие телефона", exc_info=True)
         if wants_json:
-            if not allowed:
-                return JSONResponse(
-                    {"error": translate("Слишком много запросов. Попробуйте через минуту.", request_lang(request))},
-                    status_code=429,
-                )
+            if refusal:
+                return JSONResponse({"error": refusal}, status_code=429)
             return JSONResponse(
                 {"phone": provider["phone"], "tel": phone_link(provider["phone"])},
                 headers={"Cache-Control": "no-store"},
             )
         context = provider_context(conn, request, provider)
-        context["show_phone"] = allowed
-        context["phone_limited"] = not allowed
+        context["show_phone"] = not refusal
+        context["contact_refusal"] = refusal
     response = render(request, "provider.html", context)
-    if not allowed:
+    if refusal:
         response.status_code = 429
     return response
 
@@ -1471,6 +1497,15 @@ def go_to_contact(request: Request, kind: str, provider_id: int, src: str = "car
                 raise HTTPException(status_code=404, detail="Запись не найдена")
             target = as_link(provider[field])
             if target and kind == "whatsapp":
+                refusal = contact_refusal(request, provider_id)
+                if refusal:
+                    # Та же карточка с пояснением: голая строка текста в новой
+                    # вкладке выглядела бы поломкой.
+                    context = provider_context(conn, request, provider)
+                    context["contact_refusal"] = refusal
+                    response = render(request, "provider.html", context)
+                    response.status_code = 429
+                    return response
                 greeting = translate(WHATSAPP_GREETING, request_lang(request))
                 target = f"{target}?text={quote(greeting)}"
             if target:
@@ -1697,23 +1732,7 @@ def robots() -> str:
     """Тестовый стенд закрыт от поисковиков той же переменной, что и
     мета-тег noindex: включили NOINDEX=1 - закрыт и файл, и страницы.
     Карту сайта показываем только открытому сайту: закрытому она ни к чему."""
-    if NOINDEX:
-        return "User-agent: *\nDisallow: /\n"
-    # Админка закрыта и так - без пароля туда не войти, - но и звать в неё
-    # робота незачем: он будет ходить по страницам входа и ничего не найдёт.
-    return (
-        "User-agent: *\n"
-        "Disallow: /admin\n"
-        # Кнопки связи ведут через /go, и робот, пройдя по ним, накрутил бы
-        # счётчик переходов. Пометка is_bot ловит известных роботов, но не
-        # всех, поэтому проще туда не звать.
-        "Disallow: /go\n"
-        "Disallow: /kk/go\n"
-        # Нажатия на рекламный баннер - по той же причине.
-        "Disallow: /ad\n"
-        "Disallow: /kk/ad\n"
-        f"Sitemap: {SITE_URL}/sitemap.xml\n"
-    )
+    return robots_txt(SITE_URL, closed=NOINDEX)
 
 
 # Страницы, которые есть всегда и не зависят от содержимого базы.
