@@ -2658,7 +2658,7 @@ tr[hidden] { display: none; }
 .price-row { display: block; }
 /* Сумма выделена, «за занятие» серым: цена заметна, но первым читается
    название места. */
-.price-unit { font-weight: var(--w-regular); color: var(--muted); }
+.price-unit { font-weight: var(--w-regular); color: var(--muted); white-space: nowrap; }
 
 /* Цена в анкете: подпись и под ней два поля в ряд, «от» и «до». */
 .price-pairs {
