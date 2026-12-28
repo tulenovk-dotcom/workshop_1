@@ -10,6 +10,9 @@
 вызывающий код отдаёт оригинал, и страница выглядит как прежде.
 """
 
+# На Python 3.9 (компьютер владельца) запись `X | None` без этого не читается.
+from __future__ import annotations
+
 import logging
 import os
 import re

@@ -1,3 +1,6 @@
+# На Python 3.9 (компьютер владельца) запись `X | None` без этого не читается.
+from __future__ import annotations
+
 import sqlite3
 from datetime import date, datetime, timedelta, timezone
 

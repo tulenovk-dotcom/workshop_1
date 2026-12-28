@@ -6,6 +6,9 @@
 показывается целиком там, где показывать его не надо.
 """
 
+# На Python 3.9 (компьютер владельца) запись `X | None` без этого не читается.
+from __future__ import annotations
+
 import hashlib
 import os
 import re
