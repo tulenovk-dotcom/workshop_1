@@ -1352,7 +1352,7 @@ def contact_refusal(request: Request, provider_id: int) -> str:
     return translate(
         "На сегодня вы открыли много номеров. Попробуйте завтра или напишите нам: %s",
         request_lang(request),
-    ) % ADMIN_PHONE
+    ) % ADMIN_PHONE.replace(" ", "\u00a0")  # номер не рвётся на две строки
 
 
 @app.post("/providers/{provider_id}/phone")
