@@ -2976,6 +2976,8 @@ tr[hidden] { display: none; }
 .sum-todo li + li { border-top: 1px solid var(--warm-line); }
 .sum-todo a { flex: none; font-weight: var(--w-semibold); }
 .sum-todo small { display: block; line-height: 1.5; }
+
+.sum-todo small span { display: block; }
 .sum-calm { color: var(--muted); }
 
 .sum-figures { grid-template-columns: repeat(4, 1fr); margin-bottom: 28px; }
@@ -2990,7 +2992,8 @@ tr[hidden] { display: none; }
 .sum-block-head h2 { margin: 0; font-size: 1.2rem; }
 .sum-block-head a { flex: none; padding: 6px 0; font-size: var(--step--1); }
 .sum-block .hint { margin: 2px 0 8px; }
-.stat-chart .sum-chart-phone { display: none; }
+.stat-chart .sum-chart-phone,
+.stat-chart .sum-chart-desk { display: none; }
 .sum-chart-value { paint-order: stroke; stroke: var(--surface); stroke-width: 5px; }
 
 .sum-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 32px; }
@@ -3019,6 +3022,63 @@ tr[hidden] { display: none; }
   .sum-grid { grid-template-columns: 1fr; }
   .stat-chart .sum-chart-wide { display: none; }
   .stat-chart .sum-chart-phone { display: block; }
+}
+
+/* Компьютер: вся сводка в один экран, без прокрутки. Три колонки в два
+   ряда, меню в строке с заголовком, подвал и ссылки каталога в шапке
+   убраны только здесь. Ориентир - ноутбук 1440 на 760 без рамок браузера. */
+@media (min-width: 1000px) {
+  body:has(.sum-top) { font-size: 14px; }
+  body:has(.sum-top) .container { max-width: 1400px; }
+  body:has(.sum-top) .site-nav,
+  body:has(.sum-top) .site-footer { display: none; }
+  body:has(.sum-top) main.container { padding-top: 10px; padding-bottom: 10px; }
+
+  .sum-top { display: flex; align-items: center; gap: 16px; margin-bottom: 10px; }
+  .sum-head { display: contents; }
+  .sum-head h1 { font-size: 1.5rem; }
+  .sum-head p { order: 3; flex: none; max-width: 210px; text-align: right; font-size: 0.78rem; line-height: 1.35; }
+  .sum-top .admin-nav { flex: 1; gap: 4px 14px; margin: 0; padding: 8px 14px; }
+  /* Номер версии нужен при выкате, глазам он тут мешал бы. */
+  .sum-top .admin-version { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+
+  .sum-todo { display: flex; margin-bottom: 14px; }
+  .sum-todo li { flex: 1 1 auto; min-height: 0; padding: 7px 14px; }
+  .sum-todo li + li { border-top: 0; border-left: 1px solid var(--warm-line); }
+  .sum-todo li > span { white-space: nowrap; }
+  .sum-todo small { font-size: 0.78rem; white-space: normal; }
+  .sum-todo small span { display: inline-block; margin-right: 12px; }
+
+  .sum-board {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr);
+    grid-template-areas: "figures people from" "did top catalog";
+    gap: 16px 28px;
+  }
+  .sum-grid { display: contents; }
+  .sum-figures { grid-area: figures; grid-template-columns: 1fr 1fr; margin: 0; }
+  .sum-figures .stat-figure { display: flex; flex-direction: column; justify-content: center; padding: 10px 14px; }
+  .sum-figures .stat-num { font-size: 1.75rem; }
+  .sum-figures .stat-label { font-size: 0.8rem; line-height: 1.4; }
+  .sum-people { grid-area: people; }
+  .sum-from { grid-area: from; }
+  .sum-did { grid-area: did; }
+  .sum-top-cards { grid-area: top; }
+  .sum-catalog { grid-area: catalog; }
+
+  .sum-block-head h2 { font-size: 1.02rem; }
+  .sum-block-head a { padding: 2px 0; }
+  .sum-block .hint { margin: 0 0 2px; font-size: 0.78rem; }
+  .sum-block .stat-chart { margin: 4px 0 0; padding: 0 10px; }
+  .stat-chart .sum-chart-wide { display: none; }
+  .stat-chart .sum-chart-desk { display: block; }
+  .sum-rows li { grid-template-columns: 3em minmax(0, 1fr); padding: 4px 0; line-height: 1.35; }
+  .sum-rows b { font-size: 1.15rem; }
+  .sum-rows small { font-size: 0.78rem; }
+  .sum-bars li { grid-template-columns: minmax(0, 1fr) 30% 2.2em; padding: 2px 0; }
+  .sum-bars b { font-size: inherit; }
+  .sum-bars li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sum-note { max-width: none; margin: 10px 0 0; font-size: 0.75rem; }
 }
 
 .stat-details { margin: 0 0 20px; }

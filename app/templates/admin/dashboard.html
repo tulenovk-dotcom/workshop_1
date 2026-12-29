@@ -14,11 +14,13 @@
 {% endmacro %}
 
 {% block content %}
+<div class="sum-top">
 <div class="sum-head">
   <h1>Сводка</h1>
   <p>{{ today_text }}, {{ now.strftime('%H:%M') }}. Обновляется само каждую минуту</p>
 </div>
 {% include "admin/_nav.html" %}
+</div>
 
 {% set mod = moderation_counts() %}
 <ul class="sum-todo">
@@ -34,7 +36,7 @@
   {% if ending %}
     <li>
       <span>Скоро кончается продвижение: <b>{{ ending|length }}</b>
-        <small>{% for row in ending %}{{ row.name }}: {{ left_text(row.left) }}{% if not loop.last %}<br>{% endif %}{% endfor %}</small></span>
+        <small>{% for row in ending %}<span>{{ row.name }}: {{ left_text(row.left) }}</span>{% endfor %}</small></span>
       <a href="/admin/payments">Оплаты</a>
     </li>
   {% endif %}
@@ -46,6 +48,7 @@
   {% endif %}
 </ul>
 
+<div class="sum-board">
 <section class="stat-strip sum-figures">
   <p class="stat-figure">
     <span class="stat-num">{{ people.today }}</span>
@@ -71,7 +74,7 @@
   </p>
 </section>
 
-<section class="sum-block">
+<section class="sum-block sum-people">
   {{ head('Сколько людей заходило', '/admin/visitors?days=30') }}
   <p class="hint">По дням за {{ chart_days }} дней{% if only_kz %}, только Казахстан{% endif %}, без роботов</p>
   <div class="stat-chart">
@@ -99,7 +102,7 @@
 </section>
 
 <div class="sum-grid">
-  <section class="sum-block">
+  <section class="sum-block sum-did">
     {{ head('Что делали на сайте', '/admin/clicks?days=7') }}
     <p class="hint">За 7 дней, человек</p>
     <ul class="sum-rows">
@@ -112,13 +115,13 @@
     </ul>
   </section>
 
-  <section class="sum-block">
+  <section class="sum-block sum-from">
     {{ head('Откуда пришли', '/admin/visitors?days=7#sources') }}
     <p class="hint">За 7 дней, человек</p>
     {% if traffic %}
       <ul class="sum-rows sum-bars">
         {% for row in traffic %}
-          <li><span>{{ row.label }}</span>{{ bar(row.people, traffic_max) }}<b>{{ row.people }}</b></li>
+          <li><span title="{{ row.label }}">{{ row.label }}</span>{{ bar(row.people, traffic_max) }}<b>{{ row.people }}</b></li>
         {% endfor %}
       </ul>
     {% else %}
@@ -126,13 +129,13 @@
     {% endif %}
   </section>
 
-  <section class="sum-block">
+  <section class="sum-block sum-top-cards">
     {{ head('Кого открывали чаще', '/admin/clicks?days=7&sort=views&order=desc') }}
     <p class="hint">За 7 дней, сколько разных людей открыли карточку</p>
     {% if people.top %}
       <ul class="sum-rows sum-bars">
         {% for row in people.top %}
-          <li><span><a href="/providers/{{ row.id }}">{{ row.name }}</a>{% if row.city %}, {{ row.city }}{% endif %}</span>{{ bar(row.people, top_max) }}<b>{{ row.people }}</b></li>
+          <li><span title="{{ row.name }}, {{ row.city }}"><a href="/providers/{{ row.id }}">{{ row.name }}</a>{% if row.city %}, {{ row.city }}{% endif %}</span>{{ bar(row.people, top_max) }}<b>{{ row.people }}</b></li>
         {% endfor %}
       </ul>
     {% else %}
@@ -140,7 +143,7 @@
     {% endif %}
   </section>
 
-  <section class="sum-block">
+  <section class="sum-block sum-catalog">
     {{ head('Каталог', '/admin/stats') }}
     <p class="hint">Города, методы и оценки - по ссылке «Подробнее»</p>
     <ul class="sum-rows">
@@ -152,8 +155,9 @@
     </ul>
   </section>
 </div>
+</div>
 
-<p class="hint">Человек здесь - это адрес в интернете: семья за одним домашним
+<p class="hint sum-note">Человек здесь - это адрес в интернете: семья за одним домашним
   интернетом считается одним человеком, и ваши собственные заходы тоже входят в счёт.</p>
 <script src="{{ static_url('dashboard.js') }}" defer></script>
 {% endblock %}

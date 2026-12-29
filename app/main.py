@@ -2447,7 +2447,8 @@ def growth_chart(series: list[dict]) -> dict:
 
 # --- Сводка -----------------------------------------------------------------
 
-# Размеры двух картинок графика: широкой и телефонной. Сжимать одну под
+# Размеры картинок графика: для планшета, для телефона и для компьютера, где
+# вся сводка стоит в один экран и график занимает среднюю колонку. Сжимать одну под
 # телефон нельзя - тридцать столбиков превращаются в полоску, а подписи
 # налезают друг на друга.
 PEOPLE_CHARTS = (
@@ -2455,7 +2456,13 @@ PEOPLE_CHARTS = (
      "ticks": 5},
     {"kind": "phone", "width": 340, "plot": 155, "gutter": 28, "gap": 2, "font": 12,
      "ticks": 4},
+    {"kind": "desk", "width": 560, "plot": 138, "gutter": 30, "gap": 3, "font": 11.5,
+     "ticks": 5},
 )
+
+# Сколько источников стоит отдельной строкой. Остальные складываются в
+# «Другие»: на компьютере сводка должна умещаться в экран без прокрутки.
+SUMMARY_SOURCES = 7
 
 
 def plural(count: int, one: str, few: str, many: str) -> str:
@@ -2550,6 +2557,9 @@ def admin_summary(request: Request):
         {"label": sources.label(row["source"]), "people": row["people"]}
         for row in report["sources"] if row["people"]
     ]
+    if len(traffic) > SUMMARY_SOURCES + 1:
+        rest = sum(row["people"] for row in traffic[SUMMARY_SOURCES:])
+        traffic = traffic[:SUMMARY_SOURCES] + [{"label": "Другие", "people": rest}]
     context.update({
         "now": datetime.now(KZ_TIME),
         "today_text": f"{today.day} {MONTHS_FULL[today.month - 1]}",
