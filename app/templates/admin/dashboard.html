@@ -16,7 +16,7 @@
 {% block content %}
 <div class="sum-head">
   <h1>Сводка</h1>
-  <p>{{ today_text }}, {{ now.strftime('%H:%M') }}. Обновляется при каждом открытии</p>
+  <p>{{ today_text }}, {{ now.strftime('%H:%M') }}. Обновляется само каждую минуту</p>
 </div>
 {% include "admin/_nav.html" %}
 
@@ -155,4 +155,5 @@
 
 <p class="hint">Человек здесь - это адрес в интернете: семья за одним домашним
   интернетом считается одним человеком, и ваши собственные заходы тоже входят в счёт.</p>
+<script src="{{ static_url('dashboard.js') }}" defer></script>
 {% endblock %}
