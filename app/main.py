@@ -24,7 +24,7 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import ads, crud, growth, payments, promo, push, renewal, geo, similar, sources
+from . import ads, crud, dashboard, growth, payments, promo, push, renewal, geo, similar, sources
 from . import documents as docs
 from .direction_facts import early_count, lesson_prices
 from .clarity import CLARITY_PROJECT_ID, should_record
@@ -2443,6 +2443,134 @@ def growth_chart(series: list[dict]) -> dict:
             for part in (0, 0.5, 1)
         ],
     }
+
+
+# --- Сводка -----------------------------------------------------------------
+
+# Размеры двух картинок графика: широкой и телефонной. Сжимать одну под
+# телефон нельзя - тридцать столбиков превращаются в полоску, а подписи
+# налезают друг на друга.
+PEOPLE_CHARTS = (
+    {"kind": "wide", "width": 720, "plot": 130, "gutter": 34, "gap": 3, "font": 11,
+     "ticks": 5},
+    {"kind": "phone", "width": 340, "plot": 155, "gutter": 28, "gap": 2, "font": 12,
+     "ticks": 4},
+)
+
+
+def plural(count: int, one: str, few: str, many: str) -> str:
+    """Слово к числу: 1 заявка, 2 заявки, 5 заявок."""
+    if 11 <= count % 100 <= 14:
+        return many
+    return {1: one, 2: few, 3: few, 4: few}.get(count % 10, many)
+
+
+def people_chart(series: list[dict], size: dict) -> dict:
+    """Геометрия графика «Сколько людей заходило». Сегодняшний столбик
+    светлее: день ещё не кончился, и он не значит спада."""
+    count = len(series)
+    most = max((point["people"] for point in series), default=0)
+    top = max(10, nice_ceiling(most))
+    # 134 до 200 оставляет треть картинки пустой, до 150 - нет.
+    if top >= 20 and most <= top * 3 // 4:
+        top = top * 3 // 4
+    head = 24
+    base = head + size["plot"]
+    slot = (size["width"] - size["gutter"] - 6) / count
+    width = slot - size["gap"]
+    best = max(range(count), key=lambda i: series[i]["people"])
+    # Подписи дат идут от сегодняшнего дня назад через равные промежутки.
+    step = max(1, (count - 1) // (size["ticks"] - 1))
+    bars = []
+    for index, point in enumerate(series):
+        height = point["people"] / top * size["plot"]
+        left = size["gutter"] + 4 + index * slot
+        day, last = point["day"], index == count - 1
+        bars.append({
+            "x": round(left, 2),
+            "y": round(base - height, 2),
+            "width": round(width, 2),
+            "height": round(height, 2),
+            "middle": round(left + width / 2, 2),
+            "people": point["people"],
+            "today": last,
+            "label": "сегодня" if last else f"{day.day} {MONTHS_SHORT[day.month - 1]}",
+            "show_label": (count - 1 - index) % step == 0,
+            "show_value": bool(point["people"]) and (last or index == best),
+            "title": (
+                f"{day.day} {MONTHS_FULL[day.month - 1]}: {point['people']} "
+                + plural(point["people"], "человек", "человека", "человек")
+            ),
+        })
+    return {
+        **size,
+        "height": base + 30,
+        "base": base,
+        "bars": bars,
+        "lines": [
+            {"y": round(base - part * size["plot"], 2), "value": f"{top * part:g}"}
+            for part in (0, 0.5, 1)
+        ],
+    }
+
+
+@app.get("/admin/dashboard", response_class=HTMLResponse)
+def admin_summary(request: Request):
+    """Сводка: что ждёт администратора и главные числа сайта.
+
+    Подробности - на прежних страницах, ссылка на нужную стоит у каждого
+    блока. Адресов посетителей здесь нет, только числа.
+    """
+    if guard := require_admin(request):
+        return guard
+    today = dashboard.today_local()
+    in_kz = kazakhstan_check()
+    with db_session() as conn:
+        people = dashboard.people(conn, today, in_kz)
+        report = crud.traffic_report(conn, today - timedelta(days=6), today, today, in_kz)
+        terms = [
+            {"id": row["id"], "name": row["name"],
+             "left": payments.days_left(row["promo_until"], today)}
+            for row in crud.promo_providers(conn)
+        ]
+        applications = crud.counts_by_status(conn, "applications")
+        context = {
+            "people": people,
+            "contacts": dashboard.contacts(conn, today),
+            "applied": dashboard.applications(conn, today),
+            "money": dashboard.money(conn, today),
+            "in_progress": applications.get("in_progress", 0),
+            "providers_total": sum(
+                row["n"] for row in crud.provider_counts_by(conn, "provider_type")
+            ),
+            "reviews_total": crud.counts_by_status(conn, "reviews").get("published", 0),
+        }
+    active = [row for row in terms if row["left"] is not None and row["left"] >= 0]
+    traffic = [
+        {"label": sources.label(row["source"]), "people": row["people"]}
+        for row in report["sources"] if row["people"]
+    ]
+    context.update({
+        "now": datetime.now(KZ_TIME),
+        "today_text": f"{today.day} {MONTHS_FULL[today.month - 1]}",
+        "only_kz": in_kz is not None,
+        "chart_days": dashboard.CHART_DAYS,
+        "charts": [people_chart(people["series"], size) for size in PEOPLE_CHARTS],
+        "traffic": traffic,
+        "traffic_max": max((row["people"] for row in traffic), default=0),
+        "top_max": max((row["people"] for row in people["top"]), default=0),
+        "ending": sorted(
+            (row for row in active if row["left"] <= payments.DUE_SOON_DAYS),
+            key=lambda row: row["left"],
+        ),
+        "left_text": payments.left_text,
+        "active_count": len(active),
+        "month_in": MONTHS_IN[today.month - 1],
+        "month_before_in": MONTHS_IN[context["money"]["before_month"] - 1],
+        "months_full": MONTHS_FULL,
+        "plural": plural,
+    })
+    return render(request, "admin/dashboard.html", context)
 
 
 @app.get("/admin/growth", response_class=HTMLResponse)

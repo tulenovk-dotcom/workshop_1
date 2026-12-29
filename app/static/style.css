@@ -2942,6 +2942,85 @@ tr[hidden] { display: none; }
   font-weight: var(--w-semibold);
 }
 
+/* Сводка: первая страница админки с числами. Тёплая плашка - то, что ждёт
+   действия; ниже обычная полоса чисел, график и списки строками. Рамка
+   есть только у плашки, полосы и графика: списки отделяет линейка, иначе
+   страница распалась бы на одинаковые коробки. */
+.sum-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 16px;
+  margin-bottom: 14px;
+}
+.sum-head h1, .sum-head p { margin: 0; }
+.sum-head p { color: var(--muted); font-size: var(--step--1); }
+
+.sum-todo {
+  list-style: none;
+  margin: 0 0 24px;
+  padding: 0;
+  border: 1px solid var(--warm-line);
+  border-radius: 12px;
+  background: var(--warm-bg);
+}
+.sum-todo li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px 16px;
+}
+.sum-todo li + li { border-top: 1px solid var(--warm-line); }
+.sum-todo a { flex: none; font-weight: var(--w-semibold); }
+.sum-todo small { display: block; line-height: 1.5; }
+.sum-calm { color: var(--muted); }
+
+.sum-figures { grid-template-columns: repeat(4, 1fr); margin-bottom: 28px; }
+.sum-figures .stat-label span { display: block; }
+
+.sum-block-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.sum-block-head h2 { margin: 0; font-size: 1.2rem; }
+.sum-block-head a { flex: none; padding: 6px 0; font-size: var(--step--1); }
+.sum-block .hint { margin: 2px 0 8px; }
+.stat-chart .sum-chart-phone { display: none; }
+.sum-chart-value { paint-order: stroke; stroke: var(--surface); stroke-width: 5px; }
+
+.sum-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 32px; }
+.sum-rows { list-style: none; margin: 0; padding: 0; }
+.sum-rows li {
+  display: grid;
+  grid-template-columns: 4.2em minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.sum-rows b { font-size: 1.5rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.sum-rows small { display: block; color: var(--muted); font-size: var(--step--1); }
+.sum-bars li {
+  grid-template-columns: minmax(0, 1fr) 30% 2.2em;
+  gap: 10px;
+  align-items: center;
+  line-height: 1.35;
+}
+.sum-bars b { font-size: inherit; text-align: right; }
+
+@media (max-width: 760px) {
+  .sum-figures { grid-template-columns: 1fr 1fr; }
+  .sum-figures .stat-figure { padding: 14px; }
+  .sum-grid { grid-template-columns: 1fr; }
+  .stat-chart .sum-chart-wide { display: none; }
+  .stat-chart .sum-chart-phone { display: block; }
+}
+
 .stat-details { margin: 0 0 20px; }
 
 .stat-details summary {
