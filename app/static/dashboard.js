@@ -9,11 +9,19 @@
   var busy = false;
   if (!main || !window.fetch || !window.DOMParser) return;
 
+  // Человек набирает свои даты: подмена страницы стёрла бы набранное.
+  function choosing() {
+    return [].some.call(main.querySelectorAll('input[type="date"]'), function (field) {
+      return field === document.activeElement || field.value !== field.defaultValue;
+    });
+  }
+
   function refresh() {
-    if (busy || document.hidden || Date.now() - last < EVERY - 1000) return;
+    if (busy || choosing() || document.hidden || Date.now() - last < EVERY - 1000) return;
     busy = true;
     last = Date.now();
-    fetch("/admin/dashboard", { cache: "no-store", credentials: "same-origin" })
+    // Адрес целиком: в нём выбранный срок.
+    fetch(location.pathname + location.search, { cache: "no-store", credentials: "same-origin" })
       .then(function (answer) {
         // Вход в админку закончился: вместо чисел пришла страница входа.
         if (answer.redirected) { location.reload(); return ""; }
@@ -22,7 +30,7 @@
       .then(function (html) {
         var fresh = html && new DOMParser()
           .parseFromString(html, "text/html").querySelector("main");
-        if (fresh && fresh.querySelector(".sum-head")) {
+        if (fresh && fresh.querySelector(".sum-head") && !choosing()) {
           main.innerHTML = fresh.innerHTML;
         }
       })

@@ -2980,6 +2980,9 @@ tr[hidden] { display: none; }
 .sum-todo small span { display: block; }
 .sum-calm { color: var(--muted); }
 
+.sum-period { margin: 0; color: var(--muted); font-size: var(--step--1); }
+.sum-dates-current input[type="date"] { border-color: var(--accent); }
+
 .sum-figures { grid-template-columns: repeat(4, 1fr); margin-bottom: 28px; }
 .sum-figures .stat-label span { display: block; }
 
@@ -3048,6 +3051,12 @@ tr[hidden] { display: none; }
   .sum-todo li > span { white-space: nowrap; }
   .sum-todo small { font-size: 0.78rem; white-space: normal; }
   .sum-todo small span { display: inline-block; margin-right: 12px; }
+
+  .sum-scope { margin-bottom: 12px; }
+  .sum-scope .stat-period { padding: 5px 14px; }
+  .sum-scope input[type="date"] { padding: 3px 8px; font-size: 0.87rem; }
+  .sum-scope .btn-small { padding: 4px 12px; }
+  .sum-period { margin-left: auto; font-size: 0.87rem; }
 
   .sum-board {
     display: grid;

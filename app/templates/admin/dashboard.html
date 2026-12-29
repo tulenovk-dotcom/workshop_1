@@ -48,49 +48,69 @@
   {% endif %}
 </ul>
 
+<div class="stat-scope sum-scope">
+  <nav class="stat-periods" aria-label="За какой срок числа">
+    {% for code, label in periods %}
+      {% if code == period %}
+        <span class="stat-period stat-period-current" aria-current="true">{{ label }}</span>
+      {% else %}
+        <a class="stat-period" href="/admin/dashboard?period={{ code }}">{{ label }}</a>
+      {% endif %}
+    {% endfor %}
+  </nav>
+  <form class="visitor-date{% if period == 'custom' %} sum-dates-current{% endif %}" method="get" action="/admin/dashboard">
+    <label for="sum-first">С</label>
+    <input type="date" id="sum-first" name="first" value="{{ first_day }}" min="{{ date_min }}" max="{{ date_max }}" required>
+    <label for="sum-last">по</label>
+    <input type="date" id="sum-last" name="last" value="{{ last_day }}" min="{{ date_min }}" max="{{ date_max }}" required>
+    <button class="btn btn-small" type="submit">Показать</button>
+  </form>
+  <p class="sum-period">Числа за {{ period_text }}</p>
+</div>
+{% if date_error %}<p class="notice notice-warn">{{ date_error }}</p>{% endif %}
+
 <div class="sum-board">
 <section class="stat-strip sum-figures">
   <p class="stat-figure">
-    <span class="stat-num">{{ people.today }}</span>
-    <span class="stat-label">{{ plural(people.today, 'человек', 'человека', 'человек') }} сегодня
-      <span>вчера за весь день {{ people.yesterday }}</span></span>
+    <span class="stat-num">{{ people.total }}</span>
+    <span class="stat-label">{{ plural(people.total, 'человек зашёл', 'человека зашли', 'человек зашли') }}
+      {% if people.before is not none %}<span>{{ before_label }} {{ people.before }}</span>{% endif %}</span>
   </p>
   <p class="stat-figure">
-    <span class="stat-num">{{ people.week }}</span>
-    <span class="stat-label">{{ plural(people.week, 'человек', 'человека', 'человек') }} за 7 дней
-      <span>неделей раньше {{ people.week_before }}</span></span>
+    <span class="stat-num">{{ contacts.count if contacts.count is not none else '—' }}</span>
+    <span class="stat-label">{{ plural(contacts.count or 0, 'нажатие', 'нажатия', 'нажатий') }} «Связаться»
+      {% if contacts.since %}<span>считаем с {{ days_text(contacts.since, contacts.since) }}</span>
+      {% elif contacts.before is not none %}<span>{{ before_label }} {{ contacts.before }}</span>{% endif %}</span>
   </p>
   <p class="stat-figure">
-    <span class="stat-num">{{ contacts.count }}</span>
-    <span class="stat-label">{{ plural(contacts.count, 'нажатие', 'нажатия', 'нажатий') }} «Связаться»
-      <span>{% if contacts.since %}с {{ contacts.since.day }} {{ months_full[contacts.since.month - 1] }}
-        {%- elif contacts.before is not none %}за 7 дней, неделей раньше {{ contacts.before }}
-        {%- else %}за 7 дней{% endif %}</span></span>
+    <span class="stat-num">{{ applied.count }}</span>
+    <span class="stat-label">{{ plural(applied.count, 'заявка', 'заявки', 'заявок') }} в каталог
+      <span>{{ before_label }} {{ applied.before }}</span></span>
   </p>
   <p class="stat-figure">
-    <span class="stat-num pay-sum">{{ '{:,}'.format(money.month).replace(',', ' ') }} ₸</span>
-    <span class="stat-label">получено в {{ month_in }}
-      <span>в {{ month_before_in }} {{ '{:,}'.format(money.before).replace(',', ' ') }} ₸</span></span>
+    <span class="stat-num pay-sum">{{ '{:,}'.format(money.count).replace(',', ' ') }} ₸</span>
+    <span class="stat-label">получено
+      <span>всего в {{ month_in }} {{ '{:,}'.format(money.month).replace(',', ' ') }} ₸</span></span>
   </p>
 </section>
 
 <section class="sum-block sum-people">
-  {{ head('Сколько людей заходило', '/admin/visitors?days=30') }}
-  <p class="hint">По дням за {{ chart_days }} дней{% if only_kz %}, только Казахстан{% endif %}, без роботов</p>
+  {{ head('Сколько людей заходило', '/admin/visitors?' ~ visitors_query) }}
+  <p class="hint">{{ "По часам" if hourly else "По дням" }}{% if only_kz %}, только Казахстан{% endif %}, без роботов</p>
   <div class="stat-chart">
     {% for chart in charts %}
       <svg class="sum-chart-{{ chart.kind }}" viewBox="0 0 {{ chart.width }} {{ chart.height }}"
-           role="img" aria-label="Сколько людей заходило по дням. Сегодня {{ people.today }}, вчера {{ people.yesterday }}">
+           role="img" aria-label="Сколько людей заходило за {{ period_text }}: {{ people.total }}">
         {% for line in chart.lines %}
           <line class="stat-chart-grid" x1="{{ chart.gutter }}" x2="{{ chart.width }}" y1="{{ line.y }}" y2="{{ line.y }}"></line>
           <text class="stat-chart-axis" style="font-size: {{ chart.font }}px" x="{{ chart.gutter - 6 }}" y="{{ line.y + 4 }}" text-anchor="end">{{ line.value }}</text>
         {% endfor %}
         {% for item in chart.bars %}
-          <rect class="{{ 'growth-bar-admin' if item.today else 'stat-chart-bar' }}" x="{{ item.x }}" y="{{ item.y }}"
+          <rect class="{{ 'growth-bar-admin' if item.unfinished else 'stat-chart-bar' }}" x="{{ item.x }}" y="{{ item.y }}"
                 width="{{ item.width }}" height="{{ item.height }}" rx="2"><title>{{ item.title }}</title></rect>
           {% if item.show_label %}
             <text class="stat-chart-axis" style="font-size: {{ chart.font }}px" y="{{ chart.base + 20 }}"
-                  {% if item.today %}x="{{ chart.width }}" text-anchor="end"{% else %}x="{{ item.middle }}" text-anchor="middle"{% endif %}>{{ item.label }}</text>
+                  {% if item.label_end %}x="{{ chart.width }}" text-anchor="end"{% else %}x="{{ item.middle }}" text-anchor="middle"{% endif %}>{{ item.label }}</text>
           {% endif %}
         {% endfor %}
         {% for item in chart.bars if item.show_value %}
@@ -103,12 +123,12 @@
 
 <div class="sum-grid">
   <section class="sum-block sum-did">
-    {{ head('Что делали на сайте', '/admin/clicks?days=7') }}
-    <p class="hint">За 7 дней, человек</p>
+    {{ head('Что делали на сайте', '/admin/clicks?days=' ~ clicks_days) }}
+    <p class="hint">Человек</p>
     <ul class="sum-rows">
-      <li><b>{{ people.week }}</b><span>зашли на сайт</span></li>
+      <li><b>{{ people.total }}</b><span>зашли на сайт</span></li>
       <li><b>{{ people.cards }}</b><span>открыли карточку центра или специалиста
-        {% if people.week %}<small>{{ (people.cards / people.week * 100)|round|int }}% от всех</small>{% endif %}</span></li>
+        {% if people.total %}<small>{{ (people.cards / people.total * 100)|round|int }}% от всех</small>{% endif %}</span></li>
       <li><b>{{ people.specialists }}</b><span>открыли страницу для специалистов
         <small>центры и специалисты, которые хотят в каталог</small></span></li>
       <li><b>{{ people.helper }}</b><span>открыли «Помогите выбрать»</span></li>
@@ -116,8 +136,8 @@
   </section>
 
   <section class="sum-block sum-from">
-    {{ head('Откуда пришли', '/admin/visitors?days=7#sources') }}
-    <p class="hint">За 7 дней, человек</p>
+    {{ head('Откуда пришли', '/admin/visitors?' ~ source_query ~ '#sources') }}
+    <p class="hint">Человек{% if sources_since %}, считаем с {{ sources_since }}{% endif %}</p>
     {% if traffic %}
       <ul class="sum-rows sum-bars">
         {% for row in traffic %}
@@ -125,13 +145,13 @@
         {% endfor %}
       </ul>
     {% else %}
-      <p class="empty">За эти дни ещё никто не приходил.</p>
+      <p class="empty">За этот срок никто не приходил.</p>
     {% endif %}
   </section>
 
   <section class="sum-block sum-top-cards">
-    {{ head('Кого открывали чаще', '/admin/clicks?days=7&sort=views&order=desc') }}
-    <p class="hint">За 7 дней, сколько разных людей открыли карточку</p>
+    {{ head('Кого открывали чаще', '/admin/clicks?days=' ~ clicks_days ~ '&sort=views&order=desc') }}
+    <p class="hint">Сколько разных людей открыли карточку</p>
     {% if people.top %}
       <ul class="sum-rows sum-bars">
         {% for row in people.top %}
@@ -139,19 +159,19 @@
         {% endfor %}
       </ul>
     {% else %}
-      <p class="empty">За эти дни карточки не открывали.</p>
+      <p class="empty">За этот срок карточки не открывали.</p>
     {% endif %}
   </section>
 
   <section class="sum-block sum-catalog">
     {{ head('Каталог', '/admin/stats') }}
-    <p class="hint">Города, методы и оценки - по ссылке «Подробнее»</p>
+    <p class="hint">Сейчас, за любой срок одинаково</p>
     <ul class="sum-rows">
-      <li><b>{{ providers_total }}</b><span>{{ plural(providers_total, 'карточка', 'карточки', 'карточек') }} на сайте</span></li>
-      <li><b>{{ applied.week }}</b><span>{{ plural(applied.week, 'заявка', 'заявки', 'заявок') }} за 7 дней
-        <small>неделей раньше {{ applied.before }}, <a href="/admin/growth">по дням</a></small></span></li>
+      <li><b>{{ providers_total }}</b><span>{{ plural(providers_total, 'карточка', 'карточки', 'карточек') }} на сайте
+        <small><a href="/admin/growth">Как подключались по дням</a></small></span></li>
       <li><b>{{ active_count }}</b><span>{{ plural(active_count, 'карточка', 'карточки', 'карточек') }} с продвижением сейчас</span></li>
-      <li><b>{{ reviews_total }}</b><span>{{ plural(reviews_total, 'отзыв опубликован', 'отзыва опубликовано', 'отзывов опубликовано') }}</span></li>
+      <li><b>{{ reviews_total }}</b><span>{{ plural(reviews_total, 'отзыв опубликован', 'отзыва опубликовано', 'отзывов опубликовано') }}
+        <small>за {{ period_text }} оставили {{ reviewed }}</small></span></li>
     </ul>
   </section>
 </div>

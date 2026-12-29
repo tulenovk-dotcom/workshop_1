@@ -2472,27 +2472,43 @@ def plural(count: int, one: str, few: str, many: str) -> str:
     return {1: one, 2: few, 3: few, 4: few}.get(count % 10, many)
 
 
-def people_chart(series: list[dict], size: dict) -> dict:
-    """Геометрия графика «Сколько людей заходило». Сегодняшний столбик
-    светлее: день ещё не кончился, и он не значит спада."""
+# Толще столбики не растут: за два-три дня они превратились бы в плиты.
+SUMMARY_BAR_MAX = 44
+
+
+def people_chart(series: list[dict], size: dict, now: datetime) -> dict:
+    """Геометрия графика «Сколько людей заходило»: по дням или по часам.
+
+    Столбик, который ещё не кончился (сегодня или нынешний час), светлее:
+    он не значит спада."""
     count = len(series)
-    most = max((point["people"] for point in series), default=0)
-    top = max(10, nice_ceiling(most))
-    # 134 до 200 оставляет треть картинки пустой, до 150 - нет.
-    if top >= 20 and most <= top * 3 // 4:
-        top = top * 3 // 4
+    hourly = series[0]["hour"] is not None
+    most = max(point["people"] for point in series)
+    # Верх шкалы подобран так, чтобы и половина была целой: «37,5 человека»
+    # не бывает. Сразу до 200 не прыгаем - треть картинки осталась бы пустой.
+    top = 10 ** max(1, len(str(most)) - 1)
+    top = next(top * n // 10 for n in (10, 20, 30, 40, 60, 80, 100) if top * n // 10 >= most)
     head = 24
     base = head + size["plot"]
     slot = (size["width"] - size["gutter"] - 6) / count
-    width = slot - size["gap"]
+    width = min(slot - size["gap"], SUMMARY_BAR_MAX)
     best = max(range(count), key=lambda i: series[i]["people"])
-    # Подписи дат идут от сегодняшнего дня назад через равные промежутки.
-    step = max(1, (count - 1) // (size["ticks"] - 1))
+    # Подписи идут от последнего дня назад, по часам - каждые шесть часов.
+    step = 6 if hourly else max(1, -(-(count - 1) // (size["ticks"] - 1)))
     bars = []
     for index, point in enumerate(series):
         height = point["people"] / top * size["plot"]
-        left = size["gutter"] + 4 + index * slot
-        day, last = point["day"], index == count - 1
+        left = size["gutter"] + 4 + index * slot + (slot - width) / 2
+        day, hour, last = point["day"], point["hour"], index == count - 1
+        today = day == now.date()
+        if hourly:
+            label = f"{hour}:00"
+            when = f"{hour}:00-{hour + 1}:00"
+            unfinished = today and hour == now.hour
+        else:
+            label = "сегодня" if today else f"{day.day} {MONTHS_SHORT[day.month - 1]}"
+            when = f"{day.day} {MONTHS_FULL[day.month - 1]}"
+            unfinished = today
         bars.append({
             "x": round(left, 2),
             "y": round(base - height, 2),
@@ -2500,12 +2516,16 @@ def people_chart(series: list[dict], size: dict) -> dict:
             "height": round(height, 2),
             "middle": round(left + width / 2, 2),
             "people": point["people"],
-            "today": last,
-            "label": "сегодня" if last else f"{day.day} {MONTHS_SHORT[day.month - 1]}",
-            "show_label": (count - 1 - index) % step == 0,
-            "show_value": bool(point["people"]) and (last or index == best),
+            "unfinished": unfinished,
+            "label": label,
+            # Подпись последнего узкого столбика прижата к краю картинки.
+            "label_end": last and not hourly and slot < 60,
+            "show_label": (index if hourly else count - 1 - index) % step == 0,
+            "show_value": bool(point["people"]) and (
+                index == best or count <= 7 or (last and not hourly)
+            ),
             "title": (
-                f"{day.day} {MONTHS_FULL[day.month - 1]}: {point['people']} "
+                f"{when}: {point['people']} "
                 + plural(point["people"], "человек", "человека", "человек")
             ),
         })
@@ -2521,32 +2541,60 @@ def people_chart(series: list[dict], size: dict) -> dict:
     }
 
 
-@app.get("/admin/dashboard", response_class=HTMLResponse)
-def admin_summary(request: Request):
-    """Сводка: что ждёт администратора и главные числа сайта.
+def days_text(first: date, last: date) -> str:
+    """Срок словами: «29 декабря», «23-29 декабря», «30 ноября - 29 декабря»."""
+    end = f"{last.day} {MONTHS_FULL[last.month - 1]}"
+    if first == last:
+        return end
+    if first.month == last.month:
+        return f"{first.day}-{end}"
+    return f"{first.day} {MONTHS_FULL[first.month - 1]} - {end}"
 
-    Подробности - на прежних страницах, ссылка на нужную стоит у каждого
-    блока. Адресов посетителей здесь нет, только числа.
+
+@app.get("/admin/dashboard", response_class=HTMLResponse)
+def admin_summary(request: Request, period: str = "", first: str = "", last: str = ""):
+    """Сводка: что ждёт администратора и главные числа сайта за срок.
+
+    Срок - готовый (`period`) или свои даты (`first` и `last`), по умолчанию
+    7 дней. Подробности - на прежних страницах, ссылка на нужную стоит у
+    каждого блока. Адресов посетителей здесь нет, только числа.
     """
     if guard := require_admin(request):
         return guard
-    today = dashboard.today_local()
+    now = datetime.now(KZ_TIME)
+    today = now.date()
+    if period not in dict(dashboard.PERIODS):
+        period = dashboard.DEFAULT_PERIOD
+    begin, end = dashboard.period_days(period, today)
+    date_error = ""
+    if first or last:
+        if span := dashboard.custom_days(first, last, today):
+            begin, end = span
+            period = "custom"
+        else:
+            date_error = (
+                f"Даты можно выбрать с {dashboard.oldest_day(today):%d.%m.%Y} по"
+                f" {today:%d.%m.%Y}, первая не позже второй. Показаны 7 дней."
+            )
+            period = dashboard.DEFAULT_PERIOD
+            begin, end = dashboard.period_days(period, today)
+    length = (end - begin).days + 1
     in_kz = kazakhstan_check()
     with db_session() as conn:
-        people = dashboard.people(conn, today, in_kz)
-        report = crud.traffic_report(conn, today - timedelta(days=6), today, today, in_kz)
+        people = dashboard.people(conn, begin, end, today, in_kz)
+        report = crud.traffic_report(conn, begin, end, today, in_kz)
         terms = [
             {"id": row["id"], "name": row["name"],
              "left": payments.days_left(row["promo_until"], today)}
             for row in crud.promo_providers(conn)
         ]
-        applications = crud.counts_by_status(conn, "applications")
         context = {
             "people": people,
-            "contacts": dashboard.contacts(conn, today),
-            "applied": dashboard.applications(conn, today),
-            "money": dashboard.money(conn, today),
-            "in_progress": applications.get("in_progress", 0),
+            "contacts": dashboard.contacts(conn, begin, end),
+            "applied": dashboard.applications(conn, begin, end),
+            "reviewed": dashboard.reviews(conn, begin, end),
+            "money": dashboard.money(conn, begin, end, today),
+            "in_progress": crud.counts_by_status(conn, "applications").get("in_progress", 0),
             "providers_total": sum(
                 row["n"] for row in crud.provider_counts_by(conn, "provider_type")
             ),
@@ -2560,12 +2608,42 @@ def admin_summary(request: Request):
     if len(traffic) > SUMMARY_SOURCES + 1:
         rest = sum(row["people"] for row in traffic[SUMMARY_SOURCES:])
         traffic = traffic[:SUMMARY_SOURCES] + [{"label": "Другие", "people": rest}]
+    # С чем сравнение: «вчера» понятнее, чем «1 день до этого».
+    before_label = {"today": "вчера за весь день", "yesterday": "позавчера"}.get(
+        period,
+        "днём раньше" if length == 1
+        else f"{length} {payments.plural_days(length)} до этого",
+    )
+    # Подробные страницы знают только 7 и 30 дней либо одну дату.
+    if period == "today":
+        visitors_query = "days=1"
+    elif length == 1:
+        visitors_query = f"date={begin.isoformat()}"
+    else:
+        visitors_query = "days=7" if period == "7" else "days=30"
+    source_query = visitors_query
+    if period == "custom" and length > 1:
+        source_query += f"&src_from={begin.isoformat()}&src_to={end.isoformat()}"
+    since = report["started"]
     context.update({
-        "now": datetime.now(KZ_TIME),
+        "now": now,
         "today_text": f"{today.day} {MONTHS_FULL[today.month - 1]}",
         "only_kz": in_kz is not None,
-        "chart_days": dashboard.CHART_DAYS,
-        "charts": [people_chart(people["series"], size) for size in PEOPLE_CHARTS],
+        "periods": dashboard.PERIODS,
+        "period": period,
+        "period_text": days_text(begin, end),
+        "hourly": length == 1,
+        "first_day": begin.isoformat() if period == "custom" else "",
+        "last_day": end.isoformat() if period == "custom" else "",
+        "date_min": dashboard.oldest_day(today).isoformat(),
+        "date_max": today.isoformat(),
+        "date_error": date_error,
+        "before_label": before_label,
+        "visitors_query": visitors_query,
+        "source_query": source_query,
+        "clicks_days": 30 if (today - begin).days >= 7 else 7,
+        "sources_since": days_text(since, since) if since and since > begin else "",
+        "charts": [people_chart(people["series"], size, now) for size in PEOPLE_CHARTS],
         "traffic": traffic,
         "traffic_max": max((row["people"] for row in traffic), default=0),
         "top_max": max((row["people"] for row in people["top"]), default=0),
@@ -2576,8 +2654,7 @@ def admin_summary(request: Request):
         "left_text": payments.left_text,
         "active_count": len(active),
         "month_in": MONTHS_IN[today.month - 1],
-        "month_before_in": MONTHS_IN[context["money"]["before_month"] - 1],
-        "months_full": MONTHS_FULL,
+        "days_text": days_text,
         "plural": plural,
     })
     return render(request, "admin/dashboard.html", context)
