@@ -7,8 +7,8 @@
     Фильтры остаются на главной, сюда их не дублируем. Внизу два списка
     ссылок: то же направление в других городах и другие направления в
     этом городе. -#}
-{% block title %}{{ t('%(what)s для ребёнка с аутизмом %(city)s: %(count)s, цены, отзывы')|format(what=direction_one, city=city_in, count=count_specialists) }}{% endblock %}
-{% block description %}{{ t('%(what)s %(city)s для детей с аутизмом (РАС): %(count)s с ценами, возрастом детей и отзывами родителей. Связаться можно прямо из карточки.')|format(what=direction_phrase, city=city_in, count=count_specialists) }}{% endblock %}
+{% block title %}{% if short_title %}{{ t('%(what)s %(city)s для детей: %(count)s, цены, отзывы')|format(what=direction_one, city=city_in, count=count_specialists) }}{% else %}{{ t('%(what)s для ребёнка с аутизмом %(city)s: %(count)s, цены, отзывы')|format(what=direction_one, city=city_in, count=count_specialists) }}{% endif %}{% endblock %}
+{% block description %}{% if short_title %}{{ t('%(what)s %(city)s для детей: %(count)s. Цены, возраст, отзывы родителей, связь прямо из карточки. Есть занятия для детей с аутизмом (РАС).')|format(what=direction_phrase, city=city_in, count=count_specialists) }}{% else %}{{ t('%(what)s %(city)s для детей с аутизмом (РАС): %(count)s с ценами, возрастом детей и отзывами родителей. Связаться можно прямо из карточки.')|format(what=direction_phrase, city=city_in, count=count_specialists) }}{% endif %}{% endblock %}
 
 {% block content %}
 <p class="breadcrumbs"><a href="{{ url('/') }}">{{ t('Каталог') }}</a> › <a href="{{ url('/' ~ city_slug) }}">{{ city_label }}</a> › {{ direction_label }}</p>
@@ -38,6 +38,35 @@
 <div class="more-wrap" data-more hidden>
   <button type="button" class="btn" data-show-more data-label="{{ t('Показать ещё') }}">{{ t('Показать ещё') }}</button>
 </div>
+
+{#- Ответы на то, что спрашивают в поиске рядом со словом «логопед».
+    Числа считаются по карточкам этой страницы: app/direction_facts.py. -#}
+{% if short_title %}
+<section class="direction-facts" aria-labelledby="direction-facts-title">
+  <h2 id="direction-facts-title">{{ t('Что важно знать о занятиях с логопедом %(city)s')|format(city=city_in) }}</h2>
+  {% if lesson_prices %}
+  <h3>{{ t('Сколько стоит логопед %(city)s')|format(city=city_in) }}</h3>
+  <p>
+    {%- if lesson_prices.low == lesson_prices.usual -%}
+      {{ t('Занятие стоит от %(low)s ₸.')|format(low=lesson_prices.low|price) }}
+    {%- else -%}
+      {{ t('Занятие стоит от %(low)s ₸, обычно от %(usual)s ₸.')|format(low=lesson_prices.low|price, usual=lesson_prices.usual|price) }}
+    {%- endif %}
+    {{ t('Точную цену уточните перед записью.') }}</p>
+  {% endif %}
+  {% if early_count %}
+  <h3>{{ t('С какого возраста берут детей') }}</h3>
+  <p>{{ t('Указали, что берут детей с 2 лет или раньше: %(count)s из %(total)s. Перед записью назовите возраст ребёнка.')|format(count=early_count, total=total_count) }}</p>
+  {% endif %}
+  {% if defect_count %}
+  <h3>{{ t('Логопед и дефектолог в одном месте') }}</h3>
+  <p>{{ t('Занятия с дефектологом тоже есть: %(count)s из %(total)s.')|format(count=defect_count, total=total_count) }}
+    {%- if has_defect_page %} <a href="{{ url('/' ~ city_slug ~ '/defektolog') }}">{{ t('Все дефектологи %(city)s')|format(city=city_in) }}</a>{% endif %}</p>
+  {% endif %}
+  <h3>{{ t('Если у ребёнка аутизм или он не говорит') }}</h3>
+  <p>{{ t('Наш каталог создан для детей с аутизмом (РАС) и другими особенностями развития. Перед записью спросите, есть ли у логопеда опыт с такими детьми.') }}</p>
+</section>
+{% endif %}
 
 {% if other_cities %}
 <nav class="city-others" aria-labelledby="direction-cities-title">

@@ -1509,6 +1509,12 @@ input:focus, select:focus, textarea:focus {
    ведут на другую страницу, а не выбирают значение. */
 .city-head .home-lead { max-width: 60ch; }
 
+/* Короткие ответы под карточками: обычный текст страницы, без рамок. */
+.direction-facts { margin-top: 36px; max-width: 60ch; }
+.direction-facts h2 { margin-top: 0; }
+.direction-facts h3 { margin: 18px 0 4px; font-size: 1.05rem; }
+.direction-facts p { margin: 0; line-height: 1.55; }
+
 .city-others { margin-top: 36px; }
 .city-others h2 { margin-top: 0; }
 

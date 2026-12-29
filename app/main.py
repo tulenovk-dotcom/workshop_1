@@ -26,6 +26,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from . import ads, crud, growth, payments, promo, push, renewal, geo, similar, sources
 from . import documents as docs
+from .direction_facts import early_count, lesson_prices
 from .clarity import CLARITY_PROJECT_ID, should_record
 from .database import DB_PATH, db_session, init_db, read_or_create_secret
 from .notifications import is_configured as telegram_configured, notify_new_application
@@ -4410,6 +4411,21 @@ def direction_page(request: Request, city_slug: str, direction_slug: str):
         ),
         "direction_phrase": direction_word(direction_slug, lang, "phrase"),
         "direction_one": direction_word(direction_slug, lang, "one"),
+        "short_title": page.get("short_title", False),
+        "lesson_prices": lesson_prices(found),
+        "early_count": early_count(found),
+        "defect_count": sum(
+            direction_matches(
+                DIRECTION_PAGES["defektolog"],
+                p["specialty"] or "",
+                {m["code"] for m in all_methods.get(p["id"], [])},
+            )
+            for p in found
+        ),
+        "total_count": len(found),
+        "has_defect_page": (
+            counts.get((name, "defektolog"), 0) >= DIRECTION_MIN_CARDS
+        ),
         "count_text": places_count(len(found), lang),
         "count_specialists": specialists_count(len(found), lang),
         "providers": providers,
