@@ -82,6 +82,9 @@
   --r-block: 22px;
   --r-control: 14px;
 
+  /* Золото новогоднего оформления: на тёмно-синем фоне. */
+  --ny-gold: #f3d487;
+
   /* Метки доказательности. */
   --green: #1f7a4d;
   --green-bg: #e6f4ec;
@@ -1355,6 +1358,86 @@ input:focus, select:focus, textarea:focus {
   .filters.quick-filters { padding: 18px; }
   .home-bands { grid-template-columns: 1fr; }
   .podbor-step { padding: 16px; }
+}
+
+/* --- Новогоднее оформление главной ---
+   Стоит по 5 января 2027 включительно, дни считает app/holiday.py. Синий
+   верх лежит под содержимым и тянется вместе с ним: если раскрыть «Ещё
+   фильтры», белый текст поздравления не окажется на белом. Ничего не
+   движется и не мигает - на сайт заходят и дети с РАС. */
+.new-year-wish { font-weight: var(--w-semibold); color: var(--accent); }
+.logo-short .new-year-wish { display: block; margin-top: 2px; font-size: 0.72rem; line-height: 1.1; }
+.logo-short:has(.new-year-wish) { line-height: 1.1; }
+
+.new-year-back { display: none; }
+.new-year { overflow-x: hidden; overflow-x: clip; }
+.new-year .site-header { position: relative; background: transparent; border-bottom-color: rgba(216, 169, 69, 0.5); }
+.new-year .logo,
+.new-year .home-intro h1 { color: #fff; }
+.new-year .new-year-wish { color: var(--ny-gold); }
+.new-year .home-intro .home-lead { color: #dfe9f5; }
+.new-year .site-nav a,
+.new-year .auth-link { color: #fff; }
+.new-year .lang-switch,
+.new-year .header-drop-btn,
+.new-year .saved-link,
+.new-year .quick-filters { background: var(--surface); }
+.new-year .site-nav a:focus-visible,
+.new-year .logo:focus-visible { outline: 2px solid var(--ny-gold); outline-offset: 3px; }
+
+.new-year .home-top { position: relative; grid-template-rows: auto 1fr; }
+.new-year .home-intro { grid-row: 1 / span 2; }
+.new-year .new-year-back {
+  display: block;
+  position: absolute;
+  z-index: -1;
+  top: -420px;
+  bottom: -14px;
+  left: 50%;
+  width: calc(100vw + 2px);
+  transform: translateX(-50%);
+  border-bottom: 2px solid #d8a945;
+  background:
+    url("new-year-wide.svg") no-repeat center 379px,
+    linear-gradient(#0a1a36, #0a1a36 260px, #1b437a);
+  pointer-events: none;
+}
+
+.new-year-card { display: flex; align-items: center; gap: 22px; margin: 0; color: #d9e5f3; line-height: 1.4; }
+.new-year-number {
+  font-size: 5.6rem;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--ny-gold);
+  background: linear-gradient(135deg, #fbeab5, #d8a945 45%, #f7dc95 60%, #b98527);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.new-year-text { padding-left: 22px; border-left: 1.5px solid #d8a945; }
+.new-year-text strong { display: block; font-size: 1.25rem; font-weight: var(--w-semibold); color: #fff; }
+
+/* В один столбец синим остаётся только приветствие: край проходит за
+   плашкой помощника, фильтр уже на белом. Поздравление на телефоне стоит
+   под названием сайта, второй раз его не повторяем. */
+@media (max-width: 900px) {
+  .new-year .home-top { position: static; grid-template-rows: none; }
+  .new-year .home-intro { position: relative; grid-row: auto; }
+  .new-year .new-year-back { bottom: 44px; }
+  .new-year-card { display: none; }
+}
+
+@media (max-width: 640px) {
+  .new-year .new-year-back {
+    background:
+      url("new-year-phone.svg") no-repeat right 401px,
+      linear-gradient(#0a1a36, #0a1a36 330px, #1b437a);
+  }
+  /* По-казахски заголовок длиннее: ветка меньше, чтобы шар его не задел. */
+  :lang(kk) .new-year .new-year-back { background-size: 146px auto, auto; }
+}
+@media (max-width: 380px) {
+  .new-year .new-year-back { background-size: 138px auto, auto; }
 }
 
 /* --- Карта каталога ---

@@ -30,6 +30,7 @@ from .direction_facts import early_count, lesson_prices
 from .clarity import CLARITY_PROJECT_ID, should_record
 from .database import DB_PATH, db_session, init_db, read_or_create_secret
 from .notifications import is_configured as telegram_configured, notify_new_application
+from .holiday import NEW_YEAR_LAST_DAY, new_year_on
 from .i18n import (
     DEFAULT_LANGUAGE,
     LANGUAGES,
@@ -761,6 +762,10 @@ templates.env.globals.update(
     ad_due_count=ad_due_count,
     health_markers=health_markers,
     static_url=static_url,
+    # Считается при каждом показе: оформление само уходит в полночь, без
+    # перезапуска сайта (см. app/holiday.py).
+    new_year_on=new_year_on,
+    NEW_YEAR=NEW_YEAR_LAST_DAY.year,
     manifest_url=manifest_url,
     waiting_count=waiting_count,
     push_key=push.public_key,

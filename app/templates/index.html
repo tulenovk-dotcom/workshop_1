@@ -4,6 +4,8 @@
 {% block title %}{{ t('Помощь детям с аутизмом (РАС) в Казахстане: каталог центров') }}{% endblock %}
 {% block description %}{{ t('Каталог мест, где помогают детям с аутизмом (РАС) в Казахстане: центры, клиники, специалисты, сады и школы. Поиск по городу, методу и возрасту.') }}{% endblock %}
 
+{% block body_class %}{% if new_year_on() %}new-year{% endif %}{% endblock %}
+
 {% block content %}
 {#- Дополнительные фильтры свёрнуты, чтобы первым делом человек видел два
     простых вопроса - город и возраст. Если хоть один из них уже выбран
@@ -14,6 +16,7 @@
 
 <section class="home-top">
   <div class="home-intro">
+    {% if new_year_on() %}<div class="new-year-back" aria-hidden="true"></div>{% endif %}
     <h1>{{ t('Помощь детям с аутизмом (РАС) в Казахстане') }}</h1>
     <p class="home-lead">{{ t('Центры, клиники и специалисты.') }} <span class="home-lead-more">{{ t('По каждому методу видно, доказана ли его польза.') }}</span></p>
 
@@ -134,6 +137,12 @@
       {% endif %}
     </div>
   </form>
+  {% if new_year_on() %}
+  <p class="new-year-card">
+    <span class="new-year-number">{{ NEW_YEAR }}</span>
+    <span class="new-year-text"><strong>{{ t('С Новым годом!') }}</strong> {{ t('Здоровья детям, сил вам') }}</span>
+  </p>
+  {% endif %}
 </section>
 
 {# Название раздела убрано 24.12.2026: то же самое сказано под заголовком

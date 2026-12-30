@@ -100,7 +100,11 @@
   <link rel="preload" href="/static/fonts/manrope-kz-700.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{ static_url('style.css') }}">
 </head>
-<body>
+{#- Новогоднее оформление (app/holiday.py): поздравление под названием сайта
+    стоит на всех страницах, кроме админки, а синий верх с шарами только на
+    главной - его включает блок body_class в index.html. #}
+{% set new_year = new_year_on() and not in_admin %}
+<body class="{% block body_class %}{% endblock %}">
 {% if SHOW_TEST_BANNER %}
   <p class="test-banner" role="status">
     <strong>{{ t('Тестовая версия сайта.') }}</strong> {{ t('Данные вымышленные.') }}
@@ -119,12 +123,12 @@
       {# Ширина и высота указаны в том размере, в каком знак стоит на
          экране: если стили почему-то не приехали, картинка всё равно
          останется маленькой, а не развернётся во весь файл. #}
-      <img class="logo-mark" src="{{ static_url('logo.webp') }}" alt="Erekshe"
+      <img class="logo-mark" src="{{ static_url('logo-clear.webp' if new_year else 'logo.webp') }}" alt="Erekshe"
            width="49" height="46">
-      <span class="logo-text">{{ t('Каталог помощи детям с аутизмом') }}<span>{{ t('Казахстан') }}</span></span>
+      <span class="logo-text">{{ t('Каталог помощи детям с аутизмом') }}<span>{% if new_year %}<b class="new-year-wish">{{ t('С Новым годом!') }}</b>{% else %}{{ t('Казахстан') }}{% endif %}</span></span>
       {# Короткая подпись для телефона: длинная там повторяла бы заголовок
          страницы, который стоит сразу под шапкой. #}
-      <span class="logo-short">erekshe.kz</span>
+      <span class="logo-short">erekshe.kz{% if new_year %}<b class="new-year-wish">{{ t('С Новым годом!') }}</b>{% endif %}</span>
     </a>
     <nav class="site-nav">
       <a href="{{ url('/') }}">{{ t('Каталог') }}</a>
