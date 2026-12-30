@@ -86,7 +86,9 @@ def разобрать(conn):
         )
         if робот and not row["is_bot"]:
             пометить.append(row)
-        elif not робот and row["is_bot"]:
+        # 2 - обход через много адресов (crud.WAVE): его видно только по
+        # соседним записям, по одной строке такую пометку не проверить.
+        elif not робот and row["is_bot"] == 1:
             вернуть.append(row)
     return rows, пометить, вернуть
 

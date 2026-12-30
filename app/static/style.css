@@ -723,6 +723,14 @@ h3 { font-size: var(--step-1); margin: 22px 0 8px; }
 .notice-ok { background: var(--green-bg); color: var(--green); }
 .notice-warn { background: var(--amber-bg); color: var(--amber); }
 
+/* Подтверждение «я не робот» в карточке. Просьба, а не ошибка, поэтому без
+   цвета предупреждения. На телефоне кнопка во всю ширину, под палец. */
+.contact-confirm { border: 1px solid var(--line); background: var(--surface); }
+.contact-confirm p, .wave-note p { margin: 0 0 12px; }
+@media (max-width: 640px) {
+  .contact-confirm .btn { width: 100%; min-height: 48px; }
+}
+
 /* Предупреждение о сведениях о здоровье. Это правило заполнения, а не
    ошибка и не метка доказательности, поэтому цвета оно не занимает:
    отличается вертикальной линией и отступом. */

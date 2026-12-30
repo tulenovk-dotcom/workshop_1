@@ -126,6 +126,21 @@
     открытиями прошло больше {{ gap_minutes }} минут, считается новый визит.
     Админка, картинки и поисковые роботы в счёт не идут.</p>
 
+  {# Обход каталога программой через много адресов. Записи не удаляются,
+     меняется только пометка, поэтому вторая кнопка всё возвращает. #}
+  {% if wave and (wave.counted or wave.hidden) %}
+    <form class="notice {{ 'notice-warn' if wave.counted else 'notice-ok' }} wave-note" method="post" action="/admin/visitors/wave">
+      <input type="hidden" name="day" value="{{ wave_day.isoformat() }}">
+      {% if wave.counted %}
+        <p>Похоже, {{ wave_day.strftime('%d.%m.%Y') }} каталог обходила программа: посетителей в счёте лишних - {{ wave.counted }}. Они приходили подряд, без источника, и каждый начинал с новой карточки.</p>
+        <button class="btn btn-small" name="action" value="hide">Не считать их</button>
+      {% else %}
+        <p>Обход каталога программой {{ wave_day.strftime('%d.%m.%Y') }} в счёт не идёт: адресов - {{ wave.hidden }}.</p>
+        <button class="btn btn-small" name="action" value="restore">Вернуть в счёт</button>
+      {% endif %}
+    </form>
+  {% endif %}
+
   {% include "admin/_sources.html" %}
 
   {% if rows %}

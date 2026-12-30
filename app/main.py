@@ -37,7 +37,8 @@ from .i18n import (
     localized_field,
     translate,
 )
-from .ratelimit import CONTACT_DAILY_CARDS, DailyCardLimiter, contact_limiter
+from .guard import Surge, key_is_good, make_key
+from .ratelimit import CONTACT_DAILY_CARDS, DailyCardLimiter, contact_limiter, network_key
 from .robots import robots_txt
 from .personal_data import (
     CONSENT_PURPOSES,
@@ -155,6 +156,9 @@ SEED_DEMO = os.environ.get("SEED_DEMO") == "1" or IS_TEST_STAND
 # тридцати там не дойти, поэтому предел меньше: иначе сообщение о нём
 # нельзя было бы увидеть до живого сайта.
 daily_cards = DailyCardLimiter(10 if IS_TEST_STAND else CONTACT_DAILY_CARDS)
+
+# Замечает наплыв: контакты открывает больше разных адресов, чем бывает людей.
+contact_surge = Surge()
 
 # Cookie администратора уходит только по HTTPS, когда сайт за TLS.
 # Локально по http флаг выключен, иначе вход не работал бы.
@@ -406,6 +410,8 @@ async def count_visit(request: Request, call_next):
             # назвалась обычным браузером. Метим и то, что успело записаться.
             if not is_bot and "/providers/" in request.url.path:
                 crud.mark_card_sweep(conn, ip)
+                # Тот же обход, но разложенный на сотни адресов.
+                crud.mark_wave_now(conn)
             # Чистка журнала - раз в сутки, при первом посещении нового дня.
             # Отдельного планировщика в проекте нет, а привязка к запуску
             # сайта срок хранения не выдержит: сервер работает неделями.
@@ -716,6 +722,8 @@ def ad_due_count() -> int:
 
 templates.env.globals.update(
     ADMIN_PHONE=ADMIN_PHONE,
+    # Ключ нажатия для кнопки WhatsApp, см. app/guard.py.
+    go_key=lambda provider_id: make_key(SECRET_KEY, provider_id),
     PROMO_PLANS=PROMO_PLANS,
     # Вызывается при каждом показе страницы: сайт работает без перезапуска
     # неделями, и посчитанное при старте осталось бы на странице навсегда.
@@ -1356,8 +1364,54 @@ def contact_refusal(request: Request, provider_id: int) -> str:
     ) % ADMIN_PHONE.replace(" ", "\u00a0")  # номер не рвётся на две строки
 
 
+def must_confirm(request: Request) -> bool:
+    """Просить ли этого посетителя подтвердить, что он не робот.
+
+    Только во время наплыва и только незнакомых: кто пришёл из соцсети или
+    поиска либо бывал на сайте раньше, проверки не увидит. При любой ошибке
+    контакт отдаётся: человек важнее защиты.
+    """
+    try:
+        if not contact_surge.active() or request.session.get("admin"):
+            return False
+        with db_session() as conn:
+            return not crud.known_visitor(conn, request_ip(request))
+    except Exception:
+        log.warning("Не сработала проверка при наплыве", exc_info=True)
+        return False
+
+
+def note_contact(request: Request) -> None:
+    """Учесть открытый контакт в счёте наплыва и предупредить о его начале."""
+    if request.session.get("admin"):
+        return
+    if contact_surge.hit(network_key(request_ip(request))):
+        log.warning("Наплыв нажатий на кнопки связи: включена проверка")
+        push.notify("surge", SITE_URL)
+
+
+def confirm_page(conn, request: Request, provider, kind: str, src: str):
+    """Та же карточка с одной кнопкой подтверждения вместо номера."""
+    lang = request_lang(request)
+    if kind == "phone":
+        action, label = f"/providers/{provider['id']}/phone", "Я не робот, показать номер"
+    else:
+        action, label = f"/go/whatsapp/{provider['id']}", "Я не робот, открыть WhatsApp"
+    context = provider_context(conn, request, provider)
+    context["confirm_action"] = local_path(request, action) + (
+        "?src=list" if src == "list" else ""
+    )
+    context["confirm_label"] = translate(label, lang)
+    response = render(request, "provider.html", context)
+    # Не 200: страница с просьбой подтвердить - не открытие карточки.
+    response.status_code = 403
+    return response
+
+
 @app.post("/providers/{provider_id}/phone")
-def show_phone(request: Request, provider_id: int, src: str = "card"):
+def show_phone(
+    request: Request, provider_id: int, src: str = "card", k: str = Form("")
+):
     """Отдать номер телефона по нажатию кнопки.
 
     Номер не пишется в страницу заранее: так его не соберёт программа,
@@ -1380,7 +1434,18 @@ def show_phone(request: Request, provider_id: int, src: str = "card"):
         if provider is None or not provider["phone"]:
             raise HTTPException(status_code=404, detail="Номер не найден")
         refusal = refusal or contact_refusal(request, provider_id)
+        if (
+            not refusal
+            and not key_is_good(SECRET_KEY, provider_id, k)
+            and must_confirm(request)
+        ):
+            if wants_json:
+                # Скрипт отправит форму обычным способом, и человек увидит
+                # карточку с кнопкой подтверждения.
+                return JSONResponse({"confirm": True}, status_code=403)
+            return confirm_page(conn, request, provider, "phone", src)
         if not refusal:
+            note_contact(request)
             # Нажатие на кнопку телефона идёт в тот же счётчик, что и
             # WhatsApp, видом 'phone'. Как и там, ошибка записи не мешает
             # человеку получить номер.
@@ -1473,7 +1538,9 @@ WHATSAPP_GREETING = (
 
 
 @app.get("/go/{kind}/{provider_id}")
-def go_to_contact(request: Request, kind: str, provider_id: int, src: str = "card"):
+def go_to_contact(
+    request: Request, kind: str, provider_id: int, src: str = "card", k: str = ""
+):
     """Отметить переход по кнопке связи и отправить человека дальше.
 
     Кнопка в карточке ведёт не прямо в WhatsApp, а сюда: сайт прибавляет
@@ -1482,7 +1549,25 @@ def go_to_contact(request: Request, kind: str, provider_id: int, src: str = "car
 
     Счётчик не должен мешать переходу: если запись не удалась, человек всё
     равно уходит по ссылке. Лучше потерять одну отметку, чем кнопку.
+
+    Номер WhatsApp отдаётся только с ключом `k`: его добавляет скрипт go.js
+    при настоящем нажатии. Без ключа, а при наплыве и незнакомому посетителю
+    с ключом, показывается карточка с кнопкой подтверждения.
     """
+    return open_contact(request, kind, provider_id, src, k, confirmed=False)
+
+
+@app.post("/go/whatsapp/{provider_id}")
+def confirm_whatsapp(
+    request: Request, provider_id: int, src: str = "card", k: str = Form("")
+):
+    """Подтверждение «я не робот»: та же дорога, но нажата кнопка формы."""
+    return open_contact(request, "whatsapp", provider_id, src, k, confirmed=True)
+
+
+def open_contact(
+    request: Request, kind: str, provider_id: int, src: str, k: str, confirmed: bool
+):
     if not contact_limiter.allow(request_ip(request)):
         # Человек столько не нажимает: это программа-сборщик.
         return PlainTextResponse(
@@ -1507,6 +1592,11 @@ def go_to_contact(request: Request, kind: str, provider_id: int, src: str = "car
                     response = render(request, "provider.html", context)
                     response.status_code = 429
                     return response
+                if not key_is_good(SECRET_KEY, provider_id, k) or (
+                    not confirmed and must_confirm(request)
+                ):
+                    return confirm_page(conn, request, provider, kind, src)
+                note_contact(request)
                 greeting = translate(WHATSAPP_GREETING, request_lang(request))
                 target = f"{target}?text={quote(greeting)}"
             if target:
@@ -1516,7 +1606,8 @@ def go_to_contact(request: Request, kind: str, provider_id: int, src: str = "car
                     log.warning("Не удалось записать переход", exc_info=True)
     if not target:
         raise HTTPException(status_code=404, detail="Ссылка не найдена")
-    return RedirectResponse(target, status_code=302)
+    # 303: после формы подтверждения браузер открывает WhatsApp обычным GET.
+    return RedirectResponse(target, status_code=303 if confirmed else 302)
 
 
 # Рекламные баннеры: ключ из адреса /ad/<ключ> -> чей WhatsApp открыть и
@@ -2927,6 +3018,11 @@ def admin_visitors(
             # Сколько адресов отсеяно как роботы. Без этой строки непонятно,
             # куда делись заходы, которые видно в журнале сервера.
             context["bots_count"] = crud.bots_count(conn, days, day)
+            # Обход каталога через сотни адресов: смотрим один день.
+            wave_day = day or (today if days == 1 else None)
+            if wave_day:
+                context["wave_day"] = wave_day
+                context["wave"] = crud.wave_summary(conn, wave_day)
             # Откуда пришли: поисковики, соцсети, ссылки с метками.
             if src not in {period for period, _ in SOURCE_PERIODS}:
                 src = 0
@@ -2962,6 +3058,33 @@ def admin_visitors(
     context["geo_stale_days"] = age if age is not None and age > geo.STALE_DAYS else None
     context["geo_attribution"] = geo.ATTRIBUTION_URL
     return render(request, "admin/visitors.html", context)
+
+
+@app.post("/admin/visitors/wave")
+def admin_visitors_wave(
+    request: Request, day: str = Form(""), action: str = Form("")
+):
+    """Не считать обход каталога за один день - или вернуть его в счёт.
+
+    Записи не удаляются, у них меняется пометка, поэтому действие обратимо.
+    Делает это только человек по кнопке, при запуске сайта ничего не правится.
+    """
+    if guard := require_admin(request):
+        return guard
+    today = datetime.now(KZ_TIME).date()
+    picked = parse_visit_day(day, today - timedelta(days=crud.VISIT_LOG_DAYS - 1), today)
+    if picked is None or action not in ("hide", "restore"):
+        raise HTTPException(status_code=400, detail="Неизвестный день или действие")
+    with db_session() as conn:
+        if action == "hide":
+            crud.hide_wave(conn, picked)
+        else:
+            crud.restore_wave(conn, picked)
+        if picked < today:
+            crud.reroll_day(conn, picked, kazakhstan_check())
+    return RedirectResponse(
+        f"/admin/visitors?date={picked.isoformat()}", status_code=REDIRECT
+    )
 
 
 def parse_visit_day(value: str, oldest: date, newest: date) -> date | None:

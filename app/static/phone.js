@@ -55,6 +55,12 @@
         return { ok: response.ok, data: data };
       });
     }).then(function (result) {
+      if (result.data.confirm) {
+        // Сайт просит подтвердить, что это человек: открываем карточку
+        // с одной кнопкой обычной отправкой формы.
+        form.submit();
+        return;
+      }
       if (!result.ok) {
         button.disabled = false;
         showError(form, result.data.error || "");

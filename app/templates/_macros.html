@@ -183,7 +183,7 @@
 
       {% if p.whatsapp %}
         {# src=list: нажали прямо из списка, не открывая карточку. #}
-        <a class="btn btn-cta" href="{{ url('/go/whatsapp/' ~ p.id) }}?src=list"
+        <a class="btn btn-cta" href="{{ url('/go/whatsapp/' ~ p.id) }}?src=list" data-go-key="{{ go_key(p.id) }}"
            target="_blank" rel="nofollow noopener">
           {{ t('Написать в WhatsApp') }}</a>
       {% elif p.phone %}

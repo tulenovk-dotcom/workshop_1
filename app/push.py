@@ -64,6 +64,7 @@ PUSH_HOSTS = (
 TITLES = {
     "application": "Новая заявка",
     "review": "Новый отзыв",
+    "surge": "Похоже, собирают номера",
     "test": "Проверка уведомлений",
 }
 
@@ -167,6 +168,12 @@ def authorization(endpoint: str, subject: str, now: float | None = None) -> str:
 
 def message(kind: str, waiting: int) -> dict:
     """Что покажет устройство: заголовок, строка под ним и число в кружке."""
+    if kind == "surge":
+        return {
+            "title": TITLES[kind],
+            "body": "Много нажатий «Связаться» с разных адресов. Проверка включена.",
+            "count": waiting,
+        }
     return {
         "title": TITLES[kind],
         "body": f"Ждут проверки: {waiting}" if waiting else "Всё проверено.",

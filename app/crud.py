@@ -1,6 +1,7 @@
 # На Python 3.9 (компьютер владельца) запись `X | None` без этого не читается.
 from __future__ import annotations
 
+import re
 import sqlite3
 from datetime import date, datetime, timedelta, timezone
 
@@ -1436,7 +1437,7 @@ def bots_count(
     """
     row = conn.execute(
         "SELECT COUNT(DISTINCT ip) AS n FROM visit_log"
-        " WHERE created_at >= ? AND created_at < ? AND is_bot = 1",
+        " WHERE created_at >= ? AND created_at < ? AND is_bot != 0",
         visit_log_range(days, day),
     ).fetchone()
     return int(row["n"])
@@ -1552,6 +1553,183 @@ def mark_card_sweep(conn: sqlite3.Connection, ip: str) -> int:
         " AND is_kz IS NOT NULL",
         (ip[:64], _sweep_since()),
     ).rowcount
+
+
+# Обход через много адресов. 30.12.2026 программа открыла почти все карточки,
+# меняя адрес каждые одну-три страницы: отдельно каждый адрес выглядел обычным
+# человеком. Вместе их выдаёт одно: за десять минут пришло много новых
+# посетителей без источника, и почти каждый начал со своей карточки. Когда
+# одну ссылку переслали в чат, карточка у всех одна, и это не обход.
+WAVE = 2  # значение is_bot: так эту пометку можно снять отдельно от прочих
+WAVE_VISITORS = 15
+WAVE_SECONDS = 600
+WAVE_CARDS_SHARE = 0.6
+# Насколько назад смотреть при каждом открытии карточки.
+WAVE_LOOKBACK_SECONDS = 45 * 60
+_CARD_PATH = re.compile(r"^(?:/kk)?/providers/(\d+)$")
+
+
+def find_wave(conn: sqlite3.Connection, start: str, end: str) -> list[dict]:
+    """Посетители обхода за срок: список {ids, cards, first, last}.
+
+    Посетитель здесь - адрес вместе с подписью браузера: за одним адресом
+    мобильного оператора сидят и люди, их записи трогать нельзя.
+    """
+    visitors: dict[tuple, dict] = {}
+    for row in conn.execute(
+        "SELECT id, ip, user_agent, created_at, path, source FROM visit_log"
+        " WHERE created_at >= ? AND created_at < ? AND is_kz = 1"
+        " AND is_bot IN (0, ?) ORDER BY created_at, id",
+        (start, end, WAVE),
+    ):
+        card = _CARD_PATH.match(row["path"])
+        one = visitors.setdefault((row["ip"], row["user_agent"]), {
+            "ids": [], "cards": [], "entry": card.group(1) if card else "",
+            "direct": True, "first": row["created_at"],
+        })
+        one["ids"].append(row["id"])
+        one["last"] = row["created_at"]
+        if card:
+            one["cards"].append((int(card.group(1)), row["created_at"]))
+        if row["source"] not in ("direct", *NOT_ARRIVALS):
+            one["direct"] = False
+    fresh = [one for one in visitors.values() if one["entry"] and one["direct"]]
+    times = [datetime.fromisoformat(one["first"]) for one in fresh]
+    found: set[int] = set()
+    left = 0
+    for right in range(len(fresh)):
+        while (times[right] - times[left]).total_seconds() > WAVE_SECONDS:
+            left += 1
+        size = right - left + 1
+        if size < WAVE_VISITORS:
+            continue
+        entries = {fresh[i]["entry"] for i in range(left, right + 1)}
+        if len(entries) >= size * WAVE_CARDS_SHARE:
+            found.update(range(left, right + 1))
+    return [fresh[i] for i in sorted(found)]
+
+
+def _mark_wave(conn: sqlite3.Connection, start: str, end: str) -> list[dict]:
+    """Пометить записи обхода и вычесть их из счётчика по дням."""
+    wave = find_wave(conn, start, end)
+    for one in wave:
+        marks = ", ".join("?" for _ in one["ids"])
+        for row in conn.execute(
+            f"SELECT id, created_at FROM visit_log WHERE id IN ({marks})"
+            " AND is_bot = 0", one["ids"],
+        ).fetchall():
+            conn.execute("UPDATE visit_log SET is_bot = ? WHERE id = ?", (WAVE, row["id"]))
+            _shift_day(conn, row["created_at"], -1)
+    return wave
+
+
+def _shift_day(conn: sqlite3.Connection, moment: str, step: int) -> None:
+    conn.execute(
+        "UPDATE visit_days SET views = MAX(0, views + ?) WHERE day = ?",
+        (step, visit_day(datetime.fromisoformat(moment))),
+    )
+
+
+def mark_wave_now(conn: sqlite3.Connection) -> None:
+    """Проверить последние минуты. Зовётся при каждом открытии карточки."""
+    now = datetime.now(timezone.utc)
+    since = now - timedelta(seconds=WAVE_LOOKBACK_SECONDS)
+    _mark_wave(
+        conn, since.isoformat(timespec="seconds"),
+        (now + timedelta(seconds=5)).isoformat(timespec="seconds"),
+    )
+
+
+def wave_summary(conn: sqlite3.Connection, day: date) -> dict:
+    """Обход за день для страницы «Посетители»: сколько ещё в счёте и сколько
+    уже убрано."""
+    bounds = visit_log_range(1, day)
+    row = conn.execute(
+        "SELECT COUNT(DISTINCT ip) AS n FROM visit_log"
+        " WHERE created_at >= ? AND created_at < ? AND is_bot = ?",
+        (*bounds, WAVE),
+    ).fetchone()
+    ids = [i for one in find_wave(conn, *bounds) for i in one["ids"]]
+    marks = ", ".join("?" for _ in ids)
+    counted = conn.execute(
+        f"SELECT COUNT(DISTINCT ip) AS n FROM visit_log WHERE id IN ({marks})"
+        " AND is_bot = 0", ids,
+    ).fetchone()
+    return {"counted": int(counted["n"]), "hidden": int(row["n"])}
+
+
+def hide_wave(conn: sqlite3.Connection, day: date) -> None:
+    """Убрать обход за день из счёта: и открытия, и нажатия «Связаться».
+
+    У нажатия нет адреса, поэтому судим по карточке: если за полчаса до него
+    её открывал кто-то не из обхода, нажатие остаётся человеку.
+    """
+    bounds = visit_log_range(1, day)
+    wave = _mark_wave(conn, *bounds)
+    if not wave:
+        return
+    begin = datetime.fromisoformat(min(one["first"] for one in wave))
+    finish = datetime.fromisoformat(max(one["last"] for one in wave)) + timedelta(minutes=2)
+    human: dict[int, list[datetime]] = {}
+    for row in conn.execute(
+        "SELECT path, created_at FROM visit_log"
+        " WHERE created_at >= ? AND created_at < ? AND is_bot = 0",
+        bounds,
+    ):
+        if card := _CARD_PATH.match(row["path"]):
+            human.setdefault(int(card.group(1)), []).append(
+                datetime.fromisoformat(row["created_at"])
+            )
+    for row in conn.execute(
+        "SELECT id, provider_id, created_at FROM contact_clicks"
+        " WHERE created_at >= ? AND created_at <= ? AND is_bot = 0",
+        (begin.isoformat(timespec="seconds"), finish.isoformat(timespec="seconds")),
+    ).fetchall():
+        at = datetime.fromisoformat(row["created_at"])
+        if not any(
+            timedelta(0) <= at - seen <= timedelta(minutes=30)
+            for seen in human.get(row["provider_id"], ())
+        ):
+            conn.execute(
+                "UPDATE contact_clicks SET is_bot = ? WHERE id = ?", (WAVE, row["id"])
+            )
+
+
+def restore_wave(conn: sqlite3.Connection, day: date) -> None:
+    """Вернуть обход за день в счёт: снять то, что поставил hide_wave."""
+    bounds = visit_log_range(1, day)
+    for row in conn.execute(
+        "SELECT created_at FROM visit_log"
+        " WHERE created_at >= ? AND created_at < ? AND is_bot = ?",
+        (*bounds, WAVE),
+    ).fetchall():
+        _shift_day(conn, row["created_at"], 1)
+    for table in ("visit_log", "contact_clicks"):
+        conn.execute(
+            f"UPDATE {table} SET is_bot = 0"
+            " WHERE created_at >= ? AND created_at < ? AND is_bot = ?",
+            (*bounds, WAVE),
+        )
+
+
+def reroll_day(conn: sqlite3.Connection, day: date, in_kz=None) -> None:
+    """Пересчитать дневные своды за день, у которого поменялись пометки."""
+    for table in ("card_views_daily", "traffic_sources_daily", "traffic_campaigns_daily"):
+        conn.execute(f"DELETE FROM {table} WHERE day = ?", (day.isoformat(),))
+    rollup_card_views(conn)
+    rollup_traffic(conn, in_kz=in_kz)
+
+
+def known_visitor(conn: sqlite3.Connection, ip: str) -> bool:
+    """Знаком ли сайту этот адрес: пришёл из соцсети, поиска или по нашей
+    ссылке либо бывал здесь больше часа назад."""
+    marks = ", ".join("?" for _ in NOT_ARRIVALS)
+    hour_ago = datetime.now(timezone.utc) - timedelta(hours=1)
+    return conn.execute(
+        "SELECT 1 FROM visit_log WHERE ip = ? AND is_bot = 0 AND ("
+        f" created_at < ? OR source NOT IN ('direct', {marks})) LIMIT 1",
+        (ip[:64], hour_ago.isoformat(timespec="seconds"), *NOT_ARRIVALS),
+    ).fetchone() is not None
 
 
 def _sweep_since() -> str:

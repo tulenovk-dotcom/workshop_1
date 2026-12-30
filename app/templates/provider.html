@@ -43,12 +43,20 @@
   {% if contact_refusal %}
     <p class="notice notice-warn">{{ contact_refusal }}</p>
   {% endif %}
-  {% if provider.whatsapp or provider.phone %}
+  {# Ссылка пришла без нажатия или сейчас наплыв: один раз подтвердить. #}
+  {% if confirm_action %}
+    <form class="notice contact-confirm" method="post" action="{{ confirm_action }}">
+      <input type="hidden" name="k" value="{{ go_key(provider.id) }}">
+      <p>{{ t('Номера защищены от программ, которые собирают контакты. Подтвердите, что вы человек.') }}</p>
+      <button type="submit" class="btn btn-primary">{{ confirm_label }}</button>
+    </form>
+  {% endif %}
+  {% if (provider.whatsapp or provider.phone) and not confirm_action %}
   <div class="actions" id="contact-actions">
     {% if provider.whatsapp %}
       {# Ссылка идёт через /go: сайт отмечает переход и перенаправляет
          в WhatsApp. Для посетителя разницы нет. #}
-      <a class="btn btn-whatsapp" href="{{ url('/go/whatsapp/' ~ provider.id) }}"
+      <a class="btn btn-whatsapp" href="{{ url('/go/whatsapp/' ~ provider.id) }}" data-go-key="{{ go_key(provider.id) }}"
          target="_blank" rel="nofollow noopener">{{ t('Написать в WhatsApp') }}</a>
     {% endif %}
     {% if provider.phone %}
@@ -217,10 +225,10 @@
 
 {# Кнопки связи внизу экрана, только на телефоне. Появляются, когда верхние
    ушли из вида (card.js); без скриптов остаются только верхние. #}
-{% if provider.whatsapp or provider.phone %}
+{% if (provider.whatsapp or provider.phone) and not confirm_action %}
 <div class="contact-bar" id="contact-bar" role="group" aria-label="{{ t('Связаться') }}" hidden>
   {% if provider.whatsapp %}
-    <a class="btn btn-whatsapp" href="{{ url('/go/whatsapp/' ~ provider.id) }}"
+    <a class="btn btn-whatsapp" href="{{ url('/go/whatsapp/' ~ provider.id) }}" data-go-key="{{ go_key(provider.id) }}"
        target="_blank" rel="nofollow noopener">{{ t('Написать в WhatsApp') }}</a>
   {% endif %}
   {% if provider.phone %}
