@@ -2556,7 +2556,7 @@ def admin_summary(request: Request, period: str = "", first: str = "", last: str
     """Сводка: что ждёт администратора и главные числа сайта за срок.
 
     Срок - готовый (`period`) или свои даты (`first` и `last`), по умолчанию
-    7 дней. Подробности - на прежних страницах, ссылка на нужную стоит у
+    сегодня. Подробности - на прежних страницах, ссылка на нужную стоит у
     каждого блока. Адресов посетителей здесь нет, только числа.
     """
     if guard := require_admin(request):
@@ -2574,7 +2574,7 @@ def admin_summary(request: Request, period: str = "", first: str = "", last: str
         else:
             date_error = (
                 f"Даты можно выбрать с {dashboard.oldest_day(today):%d.%m.%Y} по"
-                f" {today:%d.%m.%Y}, первая не позже второй. Показаны 7 дней."
+                f" {today:%d.%m.%Y}, первая не позже второй. Показан сегодняшний день."
             )
             period = dashboard.DEFAULT_PERIOD
             begin, end = dashboard.period_days(period, today)
